@@ -273,20 +273,20 @@ function buildCabinWindowAndExterior(cabinGroup, updaters, frameMat) {
   moonMesh.position.set(wx + 0.75, 3.65, -12.6);
   outsideGroup.add(moonMesh);
 
-  // Snowy outdoor rolling hill
-  const snowHillGeo = new THREE.PlaneGeometry(26, 12, 32, 20);
+  // Snowy outdoor rolling hill (strictly outside the cabin back wall z <= -5.0)
+  const snowHillGeo = new THREE.PlaneGeometry(26, 7.6, 32, 16);
   const pos = snowHillGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i);
     const py = pos.getY(i);
-    const zLift = Math.sin(px * 0.45) * 0.35 + Math.cos(py * 0.5) * 0.28;
+    const zLift = Math.sin(px * 0.45) * 0.28 + Math.cos(py * 0.5) * 0.2;
     pos.setZ(i, zLift);
   }
   snowHillGeo.computeVertexNormals();
   const snowHillMat = new THREE.MeshStandardMaterial({ color: '#dcebf7', roughness: 0.88 });
   const snowHill = new THREE.Mesh(snowHillGeo, snowHillMat);
   snowHill.rotation.x = -Math.PI / 2;
-  snowHill.position.set(wx - 2.0, 1.32, -8.8);
+  snowHill.position.set(wx - 2.0, 1.24, -8.8);
   outsideGroup.add(snowHill);
 
   // Outdoor snow-laden 3D pine trees

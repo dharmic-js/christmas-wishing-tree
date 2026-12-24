@@ -188,11 +188,16 @@ export function createJingleBellsBGM(options = {}) {
 
     audioUrl = renderJingleBellsWavUrl();
     audioEl = new Audio(audioUrl);
+    audioEl.id = 'jingleBellsAudio';
     audioEl.loop = true;
     audioEl.autoplay = true;
     audioEl.preload = 'auto';
     audioEl.volume = 0.56;
     audioEl.playsInline = true;
+    if (typeof document !== 'undefined' && document.body) {
+      audioEl.style.display = 'none';
+      document.body.appendChild(audioEl);
+    }
     return audioEl;
   }
 

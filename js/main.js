@@ -84,16 +84,14 @@ function init() {
     const started = await bgm.tryStart();
     syncBgmButton();
     if (started) {
-      window.removeEventListener('pointerdown', unlockAudioOnce, true);
-      window.removeEventListener('click', unlockAudioOnce, true);
-      window.removeEventListener('keydown', unlockAudioOnce, true);
-      window.removeEventListener('touchstart', unlockAudioOnce, true);
+      for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend']) {
+        window.removeEventListener(ev, unlockAudioOnce, true);
+      }
     }
   };
-  window.addEventListener('pointerdown', unlockAudioOnce, true);
-  window.addEventListener('click', unlockAudioOnce, true);
-  window.addEventListener('keydown', unlockAudioOnce, true);
-  window.addEventListener('touchstart', unlockAudioOnce, true);
+  for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend']) {
+    window.addEventListener(ev, unlockAudioOnce, true);
+  }
 
   bgmToggle.addEventListener('click', async () => {
     const next = !bgm.isEnabled();

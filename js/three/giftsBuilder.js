@@ -114,11 +114,9 @@ export function buildGiftsUnderTree3D(scene, gifts) {
         const targetLift = entry.isHovered ? 0.06 + Math.sin(elapsed * 5.5) * 0.015 : 0;
         entry.liftGroup.position.y = THREE.MathUtils.lerp(entry.liftGroup.position.y, targetLift, 0.16);
 
-        // Smooth 3D lid pop-open animation when unwrapped
-        const targetLidAngle = entry.isOpened ? -1.15 : 0;
-        const targetLidY = entry.isOpened ? entry.h * 0.08 : 0;
-        entry.lidPivot.rotation.z = THREE.MathUtils.lerp(entry.lidPivot.rotation.z, targetLidAngle, 0.12);
-        entry.lidPivot.position.y = THREE.MathUtils.lerp(entry.lidPivot.position.y, entry.h + targetLidY, 0.12);
+        // Smooth 3D lid lift upward & backward from back hinge when unwrapped
+        const targetLidAngle = entry.isOpened ? -0.78 : 0;
+        entry.lidPivot.rotation.x = THREE.MathUtils.lerp(entry.lidPivot.rotation.x, targetLidAngle, 0.12);
 
         // Warm glow inside unwrapped box
         entry.innerGlowMat.opacity = THREE.MathUtils.lerp(entry.innerGlowMat.opacity, entry.isOpened ? 0.85 : 0, 0.1);
@@ -209,29 +207,29 @@ function createSingleWrappedGift3D(gift, { w, h, d }) {
   innerGlow.position.y = bodyH + 0.003;
   liftGroup.add(innerGlow);
 
-  // Hinged 3D Lid Pivot (pivots from left edge so lid pops open dramatically!)
+  // Hinged 3D Lid Pivot on the BACK edge so the lid tilts upward cleanly when opened
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(-w / 2, h, 0);
+  lidPivot.position.set(0, h, -d / 2);
   liftGroup.add(lidPivot);
 
   const lid = new THREE.Mesh(new RoundedBoxGeometry(w + 0.03, lidH, d + 0.03, 3, 0.018), boxMat);
-  lid.position.set(w / 2, -lidH / 2, 0);
+  lid.position.set(0, -lidH / 2, d / 2);
   lid.castShadow = true;
   lid.receiveShadow = true;
   lidPivot.add(lid);
 
   // Lid ribbons
   const lidRibA = new THREE.Mesh(new THREE.BoxGeometry(ribbonWidth, lidH + 0.01, d + 0.04), ribbonMat);
-  lidRibA.position.set(w / 2, -lidH / 2, 0);
+  lidRibA.position.set(0, -lidH / 2, d / 2);
   lidPivot.add(lidRibA);
 
   const lidRibB = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, lidH + 0.01, ribbonWidth), ribbonMat);
-  lidRibB.position.set(w / 2, -lidH / 2, 0);
+  lidRibB.position.set(0, -lidH / 2, d / 2);
   lidPivot.add(lidRibB);
 
   // Sculpted 3D Ribbon Bow on top of lid
   const bowGroup = new THREE.Group();
-  bowGroup.position.set(w / 2, 0.01, 0);
+  bowGroup.position.set(0, 0.01, d / 2);
   for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
     const loop = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.015, 10, 18), ribbonMat);
     loop.rotation.y = angle;
