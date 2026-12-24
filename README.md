@@ -1,27 +1,24 @@
-# Under the Starlight Tree
+# Under the Starlight Tree — 3D Cozy Winter Cabin
 
-A cozy winter wood cabin Christmas site featuring a frost-rimmed window with drifting night snowfall, a plush cabin couch, a crackling river-stone fireplace, a wonderfully decorated Christmas tree in the center, and **12 wrapped gifts underneath the tree** that each open into an illustrated keepsake gift.
+A full-screen interactive **Three.js 3D Winter Cabin** experience featuring procedural timber/fabric/stone textures, real-time dynamic fireplace shadows, snowfall outside a frosty recessed cabin window, a plush 3D cabin couch, a multi-bough 3D decorated Christmas tree, **12 unwrappable 3D gifts underneath the tree** (each revealing a sculpted 3D keepsake object), and a continuous polyphonic **Jingle Bells** background tune.
 
 ## Project Structure
 
-- `index.html` — Page shell, window snow backdrop, cabin SVG stage, and gift reveal modal
-- `css/styles.css` — Cozy cabin walnut/hearth palette, fireplace flicker, gift unwrap animations, and modal styling
-- `js/data/ornaments.js` — Coordinates and artwork definitions for the 20 decorative ornaments on the tree
-- `js/data/gifts.js` — Coordinates, wrapping paper styles, revealed gift types, and messages for the 12 gifts under the tree
-- `js/components/cabinRenderer.js` — Wood cabin walls, transparent snow window mask, couch, side table, stone fireplace, and interactive gifts
-- `js/components/treeRenderer.js` — Layered SVG pine tiers, garlands, fairy lights, and decorative ornaments
-- `js/components/giftArt.js` — Custom SVG artwork for wrapped gift boxes and all 12 revealed gift treasures
-- `js/components/snowCanvas.js` — Twinkling stars and canvas snowfall framed outside the cabin window
-- `js/components/giftModal.js` — Opening gift box modal reveal, sparkle bursts, and keyboard navigation
-- `js/utils/audioChime.js` — Synthesized Web Audio celesta chimes
-- `js/main.js` — App initialization, unwrapped gift tracking (`localStorage`), and ambient controls
+- `index.html` — Full-viewport WebGL canvas, Three.js import map, floating HUD, and gift reveal bar
+- `css/styles.css` — Edge-to-edge full-screen layout and floating glass HUD styling
+- `js/vendor/` — Local Three.js (`three.module.min.js`), `OrbitControls.js`, and `RoundedBoxGeometry.js`
+- `js/three/textures.js` — Procedural PBR `CanvasTexture` generators (cedar logs, oak floorboards, bouclé sofa weave, tartan plaid, braided rug, river stone, festive wrapping papers, glow sprites)
+- `js/three/cabinBuilder.js` — Enclosing 3D timber cabin, recessed window with outdoor snowy landscape & 3D snowfall, plush couch with throw pillows & cocoa side table, and crackling river-stone fireplace
+- `js/three/treeBuilder.js` — 11-tier multi-bough 3D Christmas tree with velvet skirt, gold bead garlands, twinkling lights, 3D ornaments, and Bethlehem Star topper
+- `js/three/giftsBuilder.js` — 12 interactive 3D wrapped gift boxes under the tree (with animated opening lids & 3D particle bursts) and all 12 sculpted 3D gift objects
+- `js/data/gifts.js` — Metadata, gift types, wrapping styles, and dedications for all 12 presents
+- `js/utils/jingleBellsBgm.js` — Continuous looping polyphonic Web Audio "Jingle Bells" Verse + Chorus synthesizer & unwrap chimes
+- `js/main.js` — Three.js renderer/camera/controls, raycasting, 3D gift inspection camera glide, and `localStorage` tracking
 
 ## Local Preview
-
-Serve over a local HTTP server:
 
 ```powershell
 python -m http.server 4173 --bind 127.0.0.1
 ```
 
-Then open `http://127.0.0.1:4173/`.
+Then visit `http://127.0.0.1:4173/`.

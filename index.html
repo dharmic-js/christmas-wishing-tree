@@ -3,43 +3,54 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Under the Starlight Tree — Cozy Winter Cabin</title>
-  <meta name="description" content="A cozy winter cabin with a crackling fireplace, plush couch, snowfall outside the window, and a decorated Christmas tree with gifts underneath waiting to be unwrapped." />
+  <title>Under the Starlight Tree — 3D Cozy Winter Cabin</title>
+  <meta name="description" content="A full-screen 3D winter cabin with a crackling stone fireplace, plush couch, snowfall outside the window, decorated Christmas tree, unwrapped 3D gifts underneath, and continuous Jingle Bells music." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three.module.min.js",
+        "three/addons/": "./js/vendor/addons/"
+      }
+    }
+  </script>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- Warm Cozy Wood Cabin Room Ambience -->
-  <div class="cabin-ambient-backdrop" aria-hidden="true">
-    <div class="cabin-hearth-glow"></div>
-    <div class="cabin-vignette"></div>
-  </div>
+  <!-- Full-Screen Edge-to-Edge 3D WebGL Winter Cabin -->
+  <canvas
+    id="cabinCanvas"
+    class="cabin-webgl-canvas"
+    aria-label="Interactive 3D cozy wood cabin with snowy window, plush couch, stone fireplace, decorated Christmas tree, and wrapped gifts underneath"
+  ></canvas>
 
-  <!-- Top Ambient Header & Minimal Controls -->
-  <header class="site-header">
-    <div class="header-titles">
+  <!-- Subtle Floating Top Overlay (No enclosing box!) -->
+  <header class="hud-header">
+    <div class="hud-titles">
       <p class="eyebrow">✦ Christmas Eve in the Cabin ✦</p>
       <h1 class="site-title">Under the Starlight Tree</h1>
-      <p class="site-subtitle">Click any wrapped gift underneath the tree to unwrap what is inside</p>
+      <p class="site-subtitle" id="hudSubtitle">
+        Drag to look around · Click any wrapped 3D gift underneath the tree to open it
+      </p>
     </div>
 
-    <div class="ambient-controls" role="toolbar" aria-label="Cabin and tree controls">
-      <div class="wish-counter" id="giftCounter" aria-live="polite" title="Gifts unwrapped so far">
-        <span class="counter-star" aria-hidden="true">🎁</span>
+    <div class="hud-controls" role="toolbar" aria-label="Cabin controls">
+      <div class="hud-pill" id="giftCounter" aria-live="polite" title="Gifts unwrapped so far">
+        <span aria-hidden="true">🎁</span>
         <span><strong id="openedCount">0</strong> / <span id="totalCount">12</span> unwrapped</span>
       </div>
 
       <button
         type="button"
-        class="control-pill"
+        class="hud-pill hud-btn"
         id="lightsToggle"
         aria-pressed="true"
-        title="Toggle twinkling fairy lights"
+        title="Toggle twinkling tree fairy lights"
       >
         <span class="pill-icon" aria-hidden="true">✨</span>
         <span class="pill-label">Lights On</span>
@@ -47,110 +58,55 @@
 
       <button
         type="button"
-        class="control-pill"
-        id="soundToggle"
+        class="hud-pill hud-btn"
+        id="bgmToggle"
         aria-pressed="true"
-        title="Toggle gentle unwrap chimes"
+        title="Toggle continuous Jingle Bells tune"
       >
-        <span class="pill-icon" aria-hidden="true">🔔</span>
-        <span class="pill-label">Chimes On</span>
+        <span class="pill-icon" aria-hidden="true">🎵</span>
+        <span class="pill-label" id="bgmLabel">Jingle Bells On</span>
       </button>
     </div>
   </header>
 
-  <!-- Cozy Wood Cabin Scene Stage -->
-  <main class="cabin-stage" id="cabinStage">
-    <div class="cabin-scroll-viewport" id="cabinScrollViewport">
-      <div class="cabin-wrapper" id="cabinWrapper">
-        <!-- Real Winter Night Sky & Snowfall visible strictly through the frosty cabin window -->
-        <div class="window-night-backdrop" aria-hidden="true">
-          <div class="window-stars-layer" id="windowStarsLayer"></div>
-          <canvas id="windowSnowCanvas"></canvas>
-        </div>
+  <!-- Hover Gift Tag Tooltip -->
+  <div class="gift-tooltip" id="giftTooltip" role="status" aria-hidden="true">
+    <span class="tooltip-name" id="tooltipName"></span>
+    <span class="tooltip-hint" id="tooltipHint"></span>
+  </div>
 
-        <svg
-          id="cabinSceneSvg"
-          class="cabin-scene-svg"
-          viewBox="0 0 1100 760"
-          role="img"
-          aria-label="Cozy wooden cabin interior with a snowfall window, plush couch, crackling stone fireplace, decorated Christmas tree in the center, and wrapped gifts underneath"
-          xmlns="http://www.w3.org/2000/svg"
-        ></svg>
-
-        <!-- Floating Gift Tag Tooltip -->
-        <div class="gift-tooltip" id="giftTooltip" role="status" aria-hidden="true">
-          <span class="tooltip-name" id="tooltipName"></span>
-          <span class="tooltip-hint" id="tooltipHint">Click to unwrap</span>
-        </div>
-
-        <!-- Confetti / Sparkle Burst Layer -->
-        <div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
-      </div>
-    </div>
-  </main>
-
-  <!-- Gentle Footer Hint -->
-  <footer class="site-footer">
-    <p class="footer-note" id="footerNote">
-      Every wrapped box underneath the tree holds a special gift — click one to open it.
-    </p>
-  </footer>
-
-  <!-- Gift Unwrap Reveal Modal -->
-  <div
-    class="gift-modal-backdrop"
-    id="giftModalBackdrop"
+  <!-- Sleek Floating Bottom Gift Inspection Ribbon (keeps the 3D gift & cabin visible!) -->
+  <section
+    class="gift-reveal-dock"
+    id="giftRevealDock"
     role="dialog"
-    aria-modal="true"
-    aria-labelledby="modalTitle"
-    aria-describedby="modalMessage"
+    aria-modal="false"
+    aria-labelledby="revealTitle"
+    aria-describedby="revealMessage"
     hidden
   >
-    <div class="gift-reveal-card" id="giftRevealCard">
+    <div class="reveal-card">
       <button
         type="button"
-        class="modal-close-btn"
-        id="modalCloseBtn"
-        aria-label="Close gift reveal"
+        class="reveal-close-btn"
+        id="revealCloseBtn"
+        aria-label="Return to cabin view"
       >
         ✕
       </button>
 
-      <div class="card-corner card-corner-tl" aria-hidden="true"></div>
-      <div class="card-corner card-corner-tr" aria-hidden="true"></div>
-      <div class="card-corner card-corner-bl" aria-hidden="true"></div>
-      <div class="card-corner card-corner-br" aria-hidden="true"></div>
+      <p class="reveal-category" id="revealCategory"></p>
+      <h2 class="reveal-title" id="revealTitle"></h2>
+      <p class="reveal-message" id="revealMessage"></p>
+      <p class="reveal-signature" id="revealSignature"></p>
 
-      <!-- Opening Gift Stage: Revealed Treasure + Unwrapped Box Lid -->
-      <div class="modal-gift-stage" id="modalGiftStage" aria-hidden="true">
-        <div class="gift-burst-halo"></div>
-        <div class="modal-treasure-showcase" id="modalTreasureShowcase"></div>
-        <div class="modal-box-base" id="modalBoxBase"></div>
-      </div>
-
-      <p class="modal-category" id="modalCategory"></p>
-      <h2 class="modal-title" id="modalTitle"></h2>
-
-      <div class="modal-divider" aria-hidden="true">
-        <span></span>
-        <i>✦</i>
-        <span></span>
-      </div>
-
-      <p class="modal-message" id="modalMessage"></p>
-      <p class="modal-signature" id="modalSignature"></p>
-
-      <div class="modal-footer-nav">
-        <button type="button" class="nav-pill" id="prevGiftBtn" aria-label="Previous gift">
-          ← Previous Gift
-        </button>
-        <span class="modal-index-badge" id="modalIndexBadge">1 of 12</span>
-        <button type="button" class="nav-pill" id="nextGiftBtn" aria-label="Next gift">
-          Next Gift →
-        </button>
+      <div class="reveal-nav">
+        <button type="button" class="nav-pill" id="prevGiftBtn">← Previous Gift</button>
+        <span class="reveal-index" id="revealIndexBadge">1 of 12</span>
+        <button type="button" class="nav-pill" id="nextGiftBtn">Next Gift →</button>
       </div>
     </div>
-  </div>
+  </section>
 
   <script type="module" src="./js/main.js"></script>
 </body>
