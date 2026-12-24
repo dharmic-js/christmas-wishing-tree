@@ -1,7 +1,10 @@
 /**
- * Continuous polyphonic "Jingle Bells" background music synthesizer using Web Audio API.
- * Plays the complete Verse + Chorus in an endless loop with warm celesta melody,
- * soft harp-like chord accompaniment, and subtle sleigh-bell rhythm during the chorus.
+ * Continuous polyphonic "Jingle Bells" background music synthesizer.
+ * Pre-renders the complete 32-bar Verse + Chorus loop with warm celesta melody,
+ * harp chords, sleigh bells, and soft cabin room reverb into a seamless circular
+ * WAV Blob played through a native HTMLAudioElement (<audio autoplay loop>),
+ * starting immediately on load where browser autoplay policy allows and unlocking
+ * smoothly on first interaction otherwise.
  */
 
 const NOTE_FREQ = {
@@ -11,7 +14,6 @@ const NOTE_FREQ = {
   C6: 1046.5
 };
 
-// [noteNameOrNull, beats, optionalChordNotes, isChorus]
 const JINGLE_BELLS_SCORE = [
   // ---- VERSE: "Dashing through the snow..." ----
   ['G4', 1, ['C3', 'G3', 'E4'], false], ['E5', 1, null, false], ['D5', 1, null, false], ['C5', 1, null, false],
@@ -58,180 +60,206 @@ const JINGLE_BELLS_SCORE = [
 
 const BPM = 114;
 const SEC_PER_BEAT = 60 / BPM;
+const SAMPLE_RATE = 22050;
 
-export function createJingleBellsBGM() {
-  let ctx = null;
-  let masterGain = null;
-  let filterNode = null;
-  let timerId = null;
-  let stepIndex = 0;
-  let nextNoteTime = 0;
-  let isEnabled = true;
-  let isPlaying = false;
+function renderJingleBellsWavUrl() {
+  const totalBeats = JINGLE_BELLS_SCORE.reduce((acc, row) => acc + row[1], 0);
+  const totalSamples = Math.round(totalBeats * SEC_PER_BEAT * SAMPLE_RATE);
+  const dry = new Float32Array(totalSamples);
 
-  function ensureContext() {
-    if (ctx) return ctx;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-
-    ctx = new AC();
-    masterGain = ctx.createGain();
-    masterGain.gain.value = isEnabled ? 0.58 : 0.0;
-
-    filterNode = ctx.createBiquadFilter();
-    filterNode.type = 'lowpass';
-    filterNode.frequency.value = 3400;
-    filterNode.Q.value = 0.6;
-
-    filterNode.connect(masterGain);
-    masterGain.connect(ctx.destination);
-    return ctx;
-  }
-
-  function playBellVoice(freq, time, durationSec) {
-    // Warm celesta/music-box blend: fundamental sine + gentle 2nd harmonic triangle
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const g = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(freq, time);
-
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq * 2, time);
-
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.18, time);
-
-    const decay = Math.max(0.28, durationSec * 1.15);
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(0.14, time + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + decay);
-
-    osc1.connect(g);
-    osc2.connect(g2);
-    g2.connect(g);
-    g.connect(filterNode);
-
-    osc1.start(time);
-    osc2.start(time);
-    osc1.stop(time + decay + 0.04);
-    osc2.stop(time + decay + 0.04);
-  }
-
-  function playHarpChord(notes, time, durationSec) {
-    notes.forEach((n, idx) => {
-      const freq = NOTE_FREQ[n];
-      if (!freq) return;
-      const strumTime = time + idx * 0.03;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, strumTime);
-
-      const dur = Math.max(0.6, durationSec);
-      g.gain.setValueAtTime(0.0001, strumTime);
-      g.gain.exponentialRampToValueAtTime(0.048, strumTime + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.0001, strumTime + dur);
-
-      osc.connect(g);
-      g.connect(filterNode);
-      osc.start(strumTime);
-      osc.stop(strumTime + dur + 0.05);
-    });
-  }
-
-  function playSleighTick(time) {
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(3950, time);
-    osc.frequency.exponentialRampToValueAtTime(2800, time + 0.06);
-
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(0.014, time + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
-
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(time);
-    osc.stop(time + 0.09);
-  }
-
-  function scheduler() {
-    if (!ctx || ctx.state !== 'running' || !isEnabled) return;
-    const lookahead = 0.22;
-
-    while (nextNoteTime < ctx.currentTime + lookahead) {
-      const [note, beats, chord, isChorus] = JINGLE_BELLS_SCORE[stepIndex];
-      const dur = beats * SEC_PER_BEAT;
-
-      if (note && NOTE_FREQ[note]) {
-        playBellVoice(NOTE_FREQ[note], nextNoteTime, dur);
-      }
-      if (chord) {
-        playHarpChord(chord, nextNoteTime, dur * 1.4);
-      }
-      if (isChorus && chord) {
-        playSleighTick(nextNoteTime);
-      }
-
-      nextNoteTime += dur;
-      stepIndex = (stepIndex + 1) % JINGLE_BELLS_SCORE.length;
+  const mixBell = (startSec, freq, durSec, peak = 0.22) => {
+    const startIdx = Math.floor(startSec * SAMPLE_RATE);
+    const len = Math.floor((durSec * 1.25 + 0.3) * SAMPLE_RATE);
+    const attack = Math.max(1, Math.floor(0.014 * SAMPLE_RATE));
+    for (let i = 0; i < len; i++) {
+      const idx = (startIdx + i) % totalSamples;
+      const t = i / SAMPLE_RATE;
+      const env = i < attack ? i / attack : Math.exp(-3.4 * (t / Math.max(0.28, durSec)));
+      const s =
+        Math.sin(2 * Math.PI * freq * t) * 0.8 +
+        Math.sin(2 * Math.PI * freq * 2 * t) * 0.16 * Math.exp(-6 * t) +
+        Math.sin(2 * Math.PI * freq * 3 * t) * 0.04 * Math.exp(-10 * t);
+      dry[idx] += s * env * peak;
     }
+  };
+
+  const mixHarp = (startSec, freq, durSec, peak = 0.075) => {
+    const startIdx = Math.floor(startSec * SAMPLE_RATE);
+    const len = Math.floor((durSec * 1.45 + 0.25) * SAMPLE_RATE);
+    const attack = Math.max(1, Math.floor(0.02 * SAMPLE_RATE));
+    for (let i = 0; i < len; i++) {
+      const idx = (startIdx + i) % totalSamples;
+      const t = i / SAMPLE_RATE;
+      const env = i < attack ? i / attack : Math.exp(-2.6 * (t / Math.max(0.5, durSec)));
+      const s = Math.sin(2 * Math.PI * freq * t) * 0.85 + Math.sin(2 * Math.PI * freq * 2 * t) * 0.12;
+      dry[idx] += s * env * peak;
+    }
+  };
+
+  const mixSleigh = (startSec) => {
+    const startIdx = Math.floor(startSec * SAMPLE_RATE);
+    const len = Math.floor(0.08 * SAMPLE_RATE);
+    for (let i = 0; i < len; i++) {
+      const idx = (startIdx + i) % totalSamples;
+      const t = i / SAMPLE_RATE;
+      const env = Math.exp(-42 * t);
+      const s = Math.sin(2 * Math.PI * 3650 * t) + 0.6 * Math.sin(2 * Math.PI * 4820 * t);
+      dry[idx] += s * env * 0.024;
+    }
+  };
+
+  let curBeat = 0;
+  for (const [note, beats, chord, isChorus] of JINGLE_BELLS_SCORE) {
+    const startSec = curBeat * SEC_PER_BEAT;
+    const durSec = beats * SEC_PER_BEAT;
+    if (note && NOTE_FREQ[note]) {
+      mixBell(startSec, NOTE_FREQ[note], durSec);
+    }
+    if (chord) {
+      chord.forEach((cn, ci) => {
+        if (NOTE_FREQ[cn]) {
+          mixHarp(startSec + ci * 0.025, NOTE_FREQ[cn], durSec);
+        }
+      });
+    }
+    if (isChorus && chord) {
+      mixSleigh(startSec);
+    }
+    curBeat += beats;
+  }
+
+  // Subtle circular cabin-room reflection taps for cozy warmth
+  const taps = [
+    [Math.floor(0.045 * SAMPLE_RATE), 0.2],
+    [Math.floor(0.095 * SAMPLE_RATE), 0.12],
+    [Math.floor(0.165 * SAMPLE_RATE), 0.07]
+  ];
+  const wet = new Float32Array(totalSamples);
+  for (let i = 0; i < totalSamples; i++) {
+    let val = dry[i];
+    for (const [delay, gain] of taps) {
+      val += dry[(i - delay + totalSamples) % totalSamples] * gain;
+    }
+    wet[i] = Math.max(-0.96, Math.min(0.96, val));
+  }
+
+  // Encode 16-bit mono PCM WAV buffer
+  const dataBytes = totalSamples * 2;
+  const buffer = new ArrayBuffer(44 + dataBytes);
+  const view = new DataView(buffer);
+
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, SAMPLE_RATE, true);
+  view.setUint32(28, SAMPLE_RATE * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataBytes, true);
+
+  let offset = 44;
+  for (let i = 0; i < totalSamples; i++) {
+    view.setInt16(offset, Math.round(wet[i] * 32767), true);
+    offset += 2;
+  }
+
+  const blob = new Blob([buffer], { type: 'audio/wav' });
+  return URL.createObjectURL(blob);
+}
+
+export function createJingleBellsBGM(options = {}) {
+  let audioEl = null;
+  let audioUrl = null;
+  let chimeCtx = null;
+  let isEnabled = true;
+
+  function ensureAudioElement() {
+    if (audioEl) return audioEl;
+    if (typeof Audio === 'undefined' || typeof Blob === 'undefined') return null;
+
+    audioUrl = renderJingleBellsWavUrl();
+    audioEl = new Audio(audioUrl);
+    audioEl.loop = true;
+    audioEl.autoplay = true;
+    audioEl.preload = 'auto';
+    audioEl.volume = 0.56;
+    audioEl.playsInline = true;
+    return audioEl;
   }
 
   async function tryStart() {
     if (!isEnabled) return false;
-    const c = ensureContext();
-    if (!c) return false;
+    const el = ensureAudioElement();
+    if (!el) return false;
 
-    if (c.state === 'suspended') {
-      try {
-        await c.resume();
-      } catch {
-        return false;
-      }
+    if (!el.paused) return true;
+    try {
+      await el.play();
+      return !el.paused;
+    } catch {
+      return false;
     }
-
-    if (c.state !== 'running') return false;
-
-    if (!isPlaying) {
-      isPlaying = true;
-      nextNoteTime = c.currentTime + 0.08;
-      if (timerId === null) {
-        timerId = window.setInterval(scheduler, 60);
-      }
-      scheduler();
-    }
-    return true;
   }
 
   function setEnabled(enabled) {
     isEnabled = enabled;
-    if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(enabled ? 0.58 : 0.0, ctx.currentTime, 0.08);
-    }
+    const el = ensureAudioElement();
+    if (!el) return;
     if (enabled) {
+      el.volume = 0.56;
       tryStart();
+    } else {
+      el.pause();
     }
   }
 
   function playUnwrapSparkleChime() {
     if (!isEnabled) return;
-    const c = ensureContext();
-    if (!c || c.state !== 'running') return;
-    const now = c.currentTime;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!chimeCtx) chimeCtx = new AC();
+    if (chimeCtx.state === 'suspended') {
+      chimeCtx.resume().catch(() => {});
+    }
+    if (chimeCtx.state !== 'running') return;
+
+    const now = chimeCtx.currentTime;
     [NOTE_FREQ.C5, NOTE_FREQ.E5, NOTE_FREQ.G5, NOTE_FREQ.C6].forEach((freq, i) => {
-      playBellVoice(freq, now + i * 0.055, 0.7);
+      const osc = chimeCtx.createOscillator();
+      const g = chimeCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.055);
+      g.gain.setValueAtTime(0.0001, now + i * 0.055);
+      g.gain.exponentialRampToValueAtTime(0.085, now + i * 0.055 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.65);
+      osc.connect(g);
+      g.connect(chimeCtx.destination);
+      osc.start(now + i * 0.055);
+      osc.stop(now + i * 0.055 + 0.7);
     });
+  }
+
+  // Trigger eager preload/autoplay attempt immediately when module initializes
+  const el = ensureAudioElement();
+  if (el) {
+    el.addEventListener('play', () => options?.onStateChange?.());
+    el.addEventListener('pause', () => options?.onStateChange?.());
   }
 
   return {
     tryStart,
     setEnabled,
     playUnwrapSparkleChime,
-    isRunning: () => Boolean(ctx && ctx.state === 'running' && isEnabled),
+    isRunning: () => Boolean(audioEl && !audioEl.paused && isEnabled),
     isEnabled: () => isEnabled
   };
 }

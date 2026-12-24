@@ -4,10 +4,11 @@ import { createFabricTextures, createGlowSpriteTexture, createTartanTexture } fr
 
 /**
  * Builds the living, cozy heart of the 3D cabin:
- * - A cute couple sitting snugly together on the couch under one shared warm blanket,
- *   both holding & periodically sipping steaming hot cocoa mugs, with a ginger cat curled on their lap
- * - 6 additional cats scattered happily around the cabin (window sill, sofa backrest, rug, gifts, tree skirt, stone hearth)
- * - A golden retriever dog sleeping peacefully on a quilted cozy mat on the opposite (fireplace) side of the room
+ * - A cute couple sitting snugly together on the couch (taller guy + cozy partner)
+ *   tucked together under one large warm blanket up to their upper chests,
+ *   both holding & sipping steaming hot beverages, with a ginger cat curled on their lap
+ * - 6 additional cats scattered happily around the cabin
+ * - A golden retriever dog sleeping peacefully on a quilted cozy mat on the opposite side of the room
  */
 export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceOrigin, fireplaceRotY }) {
   const charGroup = new THREE.Group();
@@ -20,7 +21,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   const steamTex = createGlowSpriteTexture('rgba(255, 248, 236, 0.42)', 'rgba(255, 248, 236, 0)');
 
   // ---------------------------------------------------------------------------
-  // 1. CUTE COUPLE ON THE COUCH + SHARED WARM BLANKET + LAP CAT + HOT BEVERAGES
+  // 1. CUTE COUPLE ON THE COUCH + ENVELOPING SHARED BLANKET + LAP CAT + COCOA
   // ---------------------------------------------------------------------------
   const couchAnchor = new THREE.Group();
   couchAnchor.position.copy(sofaOrigin);
@@ -50,118 +51,126 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   const mugGreenMat = new THREE.MeshStandardMaterial({ color: '#1b5a42', roughness: 0.32 });
   const cocoaMat = new THREE.MeshStandardMaterial({ color: '#4a2312', roughness: 0.25 });
 
-  function buildPerson({ xPos, leanZ, skinMat, sweaterMat, hairMat, mugMat, isLongHair, sipOffset }) {
+  function buildPerson({
+    xPos,
+    leanZ,
+    torsoScaleY = 1,
+    shoulderWidth = 0.42,
+    headScale = 1,
+    skinMat,
+    sweaterMat,
+    hairMat,
+    mugMat,
+    isLongHair,
+    sipOffset
+  }) {
     const person = new THREE.Group();
-    person.position.set(xPos, 0.62, -0.05);
+    person.position.set(xPos, 0.62, -0.08);
     person.rotation.z = leanZ;
 
-    // Cozy knit torso
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.26, 8, 16), sweaterMat);
-    torso.position.set(0, 0.24, 0);
-    torso.scale.set(1.12, 1, 0.78);
+    // Cozy knit torso scaled accurately for height difference
+    const torsoH = 0.27 * torsoScaleY;
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, torsoH, 8, 16), sweaterMat);
+    torso.position.set(0, 0.14 + torsoH * 0.5, 0);
+    torso.scale.set(shoulderWidth / 0.38, 1, 0.78);
     torso.castShadow = true;
     torso.receiveShadow = true;
     person.add(torso);
 
-    // Rounded sweater shoulders
-    const shoulders = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.14, 0.24, 4, 0.06), sweaterMat);
-    shoulders.position.set(0, 0.38, -0.01);
+    const shoulderY = 0.28 + torsoH;
+    const shoulders = new THREE.Mesh(new RoundedBoxGeometry(shoulderWidth, 0.14, 0.24, 4, 0.06), sweaterMat);
+    shoulders.position.set(0, shoulderY - 0.04, -0.01);
     shoulders.castShadow = true;
     person.add(shoulders);
 
-    // Neck + Head group (subtly animates while sipping & leaning warmly)
+    // Neck + Head group
     const headPivot = new THREE.Group();
-    headPivot.position.set(0, 0.48, 0.02);
+    headPivot.position.set(0, shoulderY + 0.04, 0.02);
+    headPivot.scale.setScalar(headScale);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.1, 12), skinMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.062, 0.11, 12), skinMat);
     neck.position.y = 0.02;
     headPivot.add(neck);
 
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 22, 20), skinMat);
-    head.position.y = 0.14;
+    head.position.y = 0.145;
     head.scale.set(0.96, 1.04, 0.98);
     head.castShadow = true;
     headPivot.add(head);
 
-    // Rosy winter cheeks
     for (const cx of [-0.078, 0.078]) {
       const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), cheekMat);
-      cheek.position.set(cx, 0.115, 0.118);
+      cheek.position.set(cx, 0.12, 0.118);
       cheek.scale.set(1.2, 0.75, 0.5);
       headPivot.add(cheek);
     }
 
-    // Sweet happy eyes & tiny nose & gentle smile
     for (const ex of [-0.048, 0.048]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), eyeMat);
-      eye.position.set(ex, 0.15, 0.132);
+      eye.position.set(ex, 0.155, 0.132);
       headPivot.add(eye);
     }
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), skinMat);
-    nose.position.set(0, 0.13, 0.145);
+    nose.position.set(0, 0.135, 0.145);
     headPivot.add(nose);
 
     const smile = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.005, 8, 12, Math.PI), eyeMat);
-    smile.position.set(0, 0.105, 0.134);
+    smile.position.set(0, 0.11, 0.134);
     smile.rotation.x = Math.PI;
     headPivot.add(smile);
 
-    // Sculpted cozy hair
     const hairCap = new THREE.Mesh(
       new THREE.SphereGeometry(0.154, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62),
       hairMat
     );
-    hairCap.position.set(0, 0.155, -0.01);
+    hairCap.position.set(0, 0.16, -0.01);
     hairCap.rotation.x = -0.22;
     hairCap.castShadow = true;
     headPivot.add(hairCap);
 
     if (isLongHair) {
-      // Soft shoulder-length waves + cute top bun
       const backHair = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.24, 0.12, 4, 0.05), hairMat);
       backHair.position.set(0, 0.08, -0.11);
       backHair.castShadow = true;
       headPivot.add(backHair);
 
       const bun = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), hairMat);
-      bun.position.set(0, 0.29, -0.09);
+      bun.position.set(0, 0.295, -0.09);
       bun.castShadow = true;
       headPivot.add(bun);
     } else {
-      // Soft tousled bangs tuft
-      const tuft = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.06, 0.12, 3, 0.025), hairMat);
-      tuft.position.set(0.01, 0.27, 0.065);
+      const tuft = new THREE.Mesh(new RoundedBoxGeometry(0.18, 0.065, 0.12, 3, 0.025), hairMat);
+      tuft.position.set(0.01, 0.275, 0.065);
       tuft.rotation.x = 0.28;
       headPivot.add(tuft);
     }
 
     person.add(headPivot);
 
-    // Outer arm resting warmly around/beside partner + inner arm holding steaming mug
+    // Outer arm tucked warmly under/behind blanket
     const outerArmSide = xPos < 0 ? -1 : 1;
     const backArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.24, 6, 12), sweaterMat);
-    backArm.position.set(outerArmSide * 0.2, 0.24, 0.05);
-    backArm.rotation.set(0.45, 0, outerArmSide * 0.28);
+    backArm.position.set(outerArmSide * (shoulderWidth * 0.48), shoulderY - 0.16, 0.04);
+    backArm.rotation.set(0.42, 0, outerArmSide * 0.25);
     backArm.castShadow = true;
     person.add(backArm);
 
-    // Sipping Arm + Hot Beverage Mug Pivot (lifts smoothly toward lips!)
+    // Sipping Arm + Steaming Hot Beverage Mug emerging neatly above the blanket cuff
     const sipArmPivot = new THREE.Group();
-    sipArmPivot.position.set(-outerArmSide * 0.17, 0.34, 0.04);
+    sipArmPivot.position.set(-outerArmSide * 0.15, shoulderY - 0.08, 0.08);
 
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 6, 12), sweaterMat);
-    upperArm.position.set(0, -0.08, 0.08);
-    upperArm.rotation.x = 0.72;
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.18, 6, 12), sweaterMat);
+    upperArm.position.set(0, -0.05, 0.11);
+    upperArm.rotation.x = 0.92;
     upperArm.castShadow = true;
     sipArmPivot.add(upperArm);
 
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), skinMat);
-    hand.position.set(0, -0.11, 0.22);
+    hand.position.set(0, -0.04, 0.25);
     sipArmPivot.add(hand);
 
-    // Ceramic Mug with hot cocoa & marshmallow + rising steam
     const mugGroup = new THREE.Group();
-    mugGroup.position.set(0, -0.08, 0.26);
+    mugGroup.position.set(0, 0.01, 0.29);
 
     const mugBody = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.09, 16), mugMat);
     mugBody.castShadow = true;
@@ -196,28 +205,31 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
     couchAnchor.add(person);
 
+    const baseSipY = sipArmPivot.position.y;
     updaters.push((elapsed) => {
-      // Gentle periodic sip cycle (~every 6.5s, staggered between the two partners)
-      const cycle = ((elapsed + sipOffset) % 6.8) / 6.8;
+      const cycle = ((elapsed + sipOffset) % 6.6) / 6.6;
       let sipAmount = 0;
       if (cycle < 0.28) {
         sipAmount = Math.sin((cycle / 0.28) * Math.PI);
       }
-      sipArmPivot.rotation.x = -sipAmount * 0.42;
-      sipArmPivot.position.y = 0.34 + sipAmount * 0.06;
-      headPivot.rotation.x = sipAmount * 0.18;
-      headPivot.rotation.z = Math.sin(elapsed * 0.9 + sipOffset) * 0.03;
+      sipArmPivot.rotation.x = -sipAmount * 0.44;
+      sipArmPivot.position.y = baseSipY + sipAmount * 0.07;
+      headPivot.rotation.x = sipAmount * 0.16;
+      headPivot.rotation.z = Math.sin(elapsed * 0.9 + sipOffset) * 0.025;
 
       const steamCycle = (elapsed * 0.55 + sipOffset) % 1;
       mugSteam.position.y = 0.07 + steamCycle * 0.16;
-      mugSteam.material.opacity = Math.sin(steamCycle * Math.PI) * 0.38;
+      mugSteam.material.opacity = Math.sin(steamCycle * Math.PI) * 0.4;
     });
   }
 
-  // Partner A (left) & Partner B (right) leaning snugly together
+  // Guy (left): noticeably taller with broad shoulders
   buildPerson({
-    xPos: -0.31,
-    leanZ: -0.08,
+    xPos: -0.29,
+    leanZ: -0.05,
+    torsoScaleY: 1.28,
+    shoulderWidth: 0.46,
+    headScale: 1.05,
     skinMat: skinMatA,
     sweaterMat: sweaterAMat,
     hairMat: hairBrownMat,
@@ -226,9 +238,13 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset: 0.4
   });
 
+  // Partner (right): slightly petite, resting fondly near his shoulder
   buildPerson({
-    xPos: 0.31,
-    leanZ: 0.08,
+    xPos: 0.28,
+    leanZ: 0.11,
+    torsoScaleY: 0.92,
+    shoulderWidth: 0.39,
+    headScale: 0.96,
     skinMat: skinMatB,
     sweaterMat: sweaterBMat,
     hairMat: hairDarkMat,
@@ -237,11 +253,11 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset: 3.7
   });
 
-  // SHARED WARM BLANKET covering both of their laps & legs together
+  // LARGE ENVELOPING WARM BLANKET covering BOTH of them up to their upper chests & over their laps
   const sharedBlanketMat = new THREE.MeshStandardMaterial({
     map: knitBlanketTex.map,
     bumpMap: knitBlanketTex.bumpMap,
-    bumpScale: 0.024,
+    bumpScale: 0.026,
     roughness: 0.92
   });
   const blanketTrimMat = new THREE.MeshStandardMaterial({
@@ -249,34 +265,42 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     roughness: 0.88
   });
 
-  // Main blanket blanket mound draped cleanly over both people's legs on the seat
-  const lapBlanket = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.24, 0.62, 5, 0.095), sharedBlanketMat);
-  lapBlanket.position.set(0, 0.65, 0.18);
-  lapBlanket.rotation.x = 0.12;
+  // Upper blanket wrap hugging across both chests & shoulders (tucked warmly over both!)
+  const torsoBlanket = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.44, 0.34, 5, 0.11), sharedBlanketMat);
+  torsoBlanket.position.set(0, 0.82, 0.04);
+  torsoBlanket.rotation.x = -0.18;
+  torsoBlanket.castShadow = true;
+  torsoBlanket.receiveShadow = true;
+  couchAnchor.add(torsoBlanket);
+
+  // Tartan folded top rim across their upper chests
+  const blanketCuff = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.1, 0.24, 4, 0.045), blanketTrimMat);
+  blanketCuff.position.set(0, 1.01, -0.01);
+  blanketCuff.rotation.x = -0.22;
+  blanketCuff.castShadow = true;
+  couchAnchor.add(blanketCuff);
+
+  // Cozy blanket slope draped completely across both of their laps & legs
+  const lapBlanket = new THREE.Mesh(new RoundedBoxGeometry(1.44, 0.28, 0.56, 5, 0.1), sharedBlanketMat);
+  lapBlanket.position.set(0, 0.67, 0.21);
+  lapBlanket.rotation.x = 0.2;
   lapBlanket.castShadow = true;
   lapBlanket.receiveShadow = true;
   couchAnchor.add(lapBlanket);
 
-  // Tartan-trimmed folded upper cuff tucked comfortably against their waists
-  const blanketCuff = new THREE.Mesh(new RoundedBoxGeometry(1.34, 0.09, 0.18, 4, 0.04), blanketTrimMat);
-  blanketCuff.position.set(0, 0.77, 0.01);
-  blanketCuff.rotation.x = -0.15;
-  blanketCuff.castShadow = true;
-  couchAnchor.add(blanketCuff);
-
-  // Front cascading waterfall drape hanging gently down over the front sofa edge
-  const blanketDrop = new THREE.Mesh(new RoundedBoxGeometry(1.32, 0.38, 0.14, 4, 0.055), sharedBlanketMat);
-  blanketDrop.position.set(0, 0.45, 0.43);
-  blanketDrop.rotation.x = -0.12;
+  // Front cascading waterfall drape hanging over the couch edge
+  const blanketDrop = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.42, 0.15, 4, 0.06), sharedBlanketMat);
+  blanketDrop.position.set(0, 0.45, 0.44);
+  blanketDrop.rotation.x = -0.1;
   blanketDrop.castShadow = true;
   blanketDrop.receiveShadow = true;
   couchAnchor.add(blanketDrop);
 
-  // Cozy boots/slipper tips peeking slightly beneath the blanket hem
+  // Cozy slipper tips peeking slightly under the blanket hem
   const slipperMat = new THREE.MeshStandardMaterial({ color: '#5b3320', roughness: 0.85 });
   for (const sx of [-0.42, -0.22, 0.22, 0.42]) {
     const slipper = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.08, 0.16, 3, 0.03), slipperMat);
-    slipper.position.set(sx, 0.25, 0.48);
+    slipper.position.set(sx, 0.25, 0.49);
     slipper.castShadow = true;
     couchAnchor.add(slipper);
   }
@@ -288,7 +312,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     coatColor = '#d98842',
     bellyColor = '#f7ebd8',
     earInner = '#e8a8a8',
-    pose = 'sitting', // 'curled' | 'sitting' | 'loaf'
+    pose = 'sitting',
     scale = 1,
     phase = 0
   }) {
@@ -304,7 +328,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     const tailPivot = new THREE.Group();
 
     if (pose === 'curled') {
-      // Curled warm sleeping donut on lap or rug
       const curledBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), furMat);
       curledBody.scale.set(1.22, 0.65, 1.05);
       curledBody.position.y = 0.085;
@@ -321,7 +344,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
       tailPivot.add(tailArc);
       bodyRoot.add(tailPivot);
     } else if (pose === 'loaf') {
-      // Cozy tucked cat loaf on backrest / rug
       const loaf = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.16, 0.34, 5, 0.075), furMat);
       loaf.position.y = 0.08;
       loaf.castShadow = true;
@@ -341,7 +363,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
       tailPivot.add(tailWrap);
       bodyRoot.add(tailPivot);
     } else {
-      // Alert sitting kitty gazing around the cabin
       const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.15, 8, 14), furMat);
       torso.position.set(0, 0.15, -0.02);
       torso.rotation.x = 0.26;
@@ -354,7 +375,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
       chestPatch.scale.set(0.9, 1.15, 0.7);
       bodyRoot.add(chestPatch);
 
-      // Cute front paws sitting neatly together
       for (const px of [-0.042, 0.042]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.14, 10), lightMat);
         leg.position.set(px, 0.07, 0.07);
@@ -368,7 +388,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
       headGroup.position.set(0, 0.28, 0.05);
 
-      // Graceful curved upright tail
       const tailCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, 0.04, -0.1),
         new THREE.Vector3(0.04, 0.1, -0.22),
@@ -381,7 +400,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
       bodyRoot.add(tailPivot);
     }
 
-    // Cat Head (ears, muzzle, eyes, cute pink nose)
     const skull = new THREE.Mesh(new THREE.SphereGeometry(0.092, 16, 14), furMat);
     skull.scale.set(1.06, 0.96, 1.0);
     skull.castShadow = true;
@@ -411,7 +429,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
       headGroup.add(inner);
 
       if (pose === 'curled') {
-        // Peaceful closed sleeping eye arcs
         const lid = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 6, 10, Math.PI), eyeMat);
         lid.position.set(side * 0.036, 0.01, 0.085);
         lid.rotation.x = Math.PI;
@@ -430,7 +447,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     cat.scale.setScalar(scale);
 
     updaters.push((elapsed) => {
-      // Gentle cat breathing & tail swish & head curiosity
       const breath = 1 + Math.sin(elapsed * 2.2 + phase) * 0.028;
       bodyRoot.scale.set(1, breath, 1);
 
@@ -446,9 +462,10 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     return cat;
   }
 
-  // Cat #1: Ginger Marmalade Lap Cat curled warmly on the couple's shared blanket!
-  const lapCat = buildCat3D({ coatColor: '#d9843b', bellyColor: '#faebd5', pose: 'curled', scale: 0.94, phase: 0.2 });
-  lapCat.position.set(0, 0.77, 0.17);
+  // Cat #1: Ginger Marmalade Lap Cat resting cozily on top of the shared blanket!
+  const lapCat = buildCat3D({ coatColor: '#d9843b', bellyColor: '#faebd5', pose: 'curled', scale: 0.92, phase: 0.2 });
+  lapCat.position.set(0, 0.8, 0.27);
+  lapCat.rotation.x = 0.14;
   lapCat.rotation.y = 0.2;
   couchAnchor.add(lapCat);
 
@@ -501,7 +518,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   dogCorner.position.set(2.92, 0, 0.22);
   dogCorner.rotation.y = -0.52;
 
-  // Plush Quilted Cozy Dog Mat with raised soft bolster rim
   const matBaseMat = new THREE.MeshStandardMaterial({
     map: tartanMatTex,
     roughness: 0.9
@@ -524,7 +540,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   dogMatInner.receiveShadow = true;
   dogCorner.add(dogMatInner);
 
-  // Sleeping Golden Retriever Pup curled peacefully on the mat
   const dogGroup = new THREE.Group();
   dogGroup.position.set(0, 0.11, 0);
 
@@ -532,7 +547,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   const goldenLightMat = new THREE.MeshStandardMaterial({ color: '#ecd5b0', roughness: 0.88 });
   const dogNoseMat = new THREE.MeshStandardMaterial({ color: '#241814', roughness: 0.25 });
 
-  // Sleeping curled body + breathing ribcage
   const dogTorso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.36, 10, 18), goldenFurMat);
   dogTorso.rotation.z = Math.PI / 2;
   dogTorso.rotation.y = 0.18;
@@ -542,7 +556,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   dogTorso.receiveShadow = true;
   dogGroup.add(dogTorso);
 
-  // Curled hind hip & sleeping tucked paws
   const hip = new THREE.Mesh(new THREE.SphereGeometry(0.175, 16, 14), goldenFurMat);
   hip.position.set(-0.24, 0.13, 0.04);
   hip.scale.set(1.05, 0.82, 1.05);
@@ -561,7 +574,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     dogGroup.add(paw);
   }
 
-  // Sleeping Head resting gently over front paws
   const dogHeadGroup = new THREE.Group();
   dogHeadGroup.position.set(0.24, 0.15, 0.05);
   dogHeadGroup.rotation.y = -0.35;
@@ -581,7 +593,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   dogNose.position.set(0.13, -0.015, 0.1);
   dogHeadGroup.add(dogNose);
 
-  // Floppy golden ears resting softly down the sides of its head
   for (const [ex, ez, rz] of [
     [-0.03, 0.11, 0.35],
     [0.06, -0.1, -0.35]
@@ -593,7 +604,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     dogHeadGroup.add(ear);
   }
 
-  // Closed peaceful sleeping eye curves
   const sleepEye = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 10, Math.PI), dogNoseMat);
   sleepEye.position.set(0.055, 0.025, 0.112);
   sleepEye.rotation.x = Math.PI;
@@ -602,7 +612,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
   dogGroup.add(dogHeadGroup);
 
-  // Fluffy golden tail curled softly beside the mat edge
   const dogTailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.36, 0.11, 0.02),
     new THREE.Vector3(-0.44, 0.08, 0.14),
@@ -616,7 +625,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   charGroup.add(dogCorner);
 
   updaters.push((elapsed) => {
-    // Slow rhythmic sleeping breathing + subtle dream tail/ear twitch
     const breath = 1 + Math.sin(elapsed * 1.45) * 0.035;
     dogTorso.scale.set(0.88, 1.05 * breath, 1.12 * breath);
     dogTail.rotation.y = Math.sin(elapsed * 0.9) * 0.06;

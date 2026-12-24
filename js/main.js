@@ -57,7 +57,9 @@ function init() {
   totalCountEl.textContent = String(GIFTS.length);
 
   // ---- 1. Continuous Jingle Bells BGM ----
-  const bgm = createJingleBellsBGM();
+  const bgm = createJingleBellsBGM({
+    onStateChange: () => syncBgmButton()
+  });
 
   function syncBgmButton() {
     const enabled = bgm.isEnabled();
@@ -74,7 +76,7 @@ function init() {
     }
   }
 
-  // Try starting immediately; if browser blocks autoplay before user gesture, unlock on first click/tap/key
+  // Try starting immediately on load; if browser blocks unmuted autoplay before gesture, unlock on earliest interaction
   bgm.tryStart().then(syncBgmButton);
 
   const unlockAudioOnce = async () => {
@@ -83,11 +85,13 @@ function init() {
     syncBgmButton();
     if (started) {
       window.removeEventListener('pointerdown', unlockAudioOnce, true);
+      window.removeEventListener('click', unlockAudioOnce, true);
       window.removeEventListener('keydown', unlockAudioOnce, true);
       window.removeEventListener('touchstart', unlockAudioOnce, true);
     }
   };
   window.addEventListener('pointerdown', unlockAudioOnce, true);
+  window.addEventListener('click', unlockAudioOnce, true);
   window.addEventListener('keydown', unlockAudioOnce, true);
   window.addEventListener('touchstart', unlockAudioOnce, true);
 
