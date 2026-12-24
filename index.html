@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Under the Starlight Tree — Christmas Wishing Tree</title>
+  <meta name="description" content="A cozy Christmas wishing tree wonderfully decorated with interactive ornaments, each opening into a warm, loving message." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- Layered Winter Night Sky & Snowfall -->
+  <div class="sky-backdrop" aria-hidden="true">
+    <div class="aurora aurora-left"></div>
+    <div class="aurora aurora-right"></div>
+    <div class="stars-layer" id="starsLayer"></div>
+    <canvas id="snowCanvas"></canvas>
+    <div class="hearth-vignette"></div>
+  </div>
+
+  <!-- Top Ambient Header & Minimal Controls -->
+  <header class="site-header">
+    <div class="header-titles">
+      <p class="eyebrow">✦ Winter Wishes ✦</p>
+      <h1 class="site-title">Under the Starlight Tree</h1>
+      <p class="site-subtitle">Click any ornament on the tree to unwrap a little loving message</p>
+    </div>
+
+    <div class="ambient-controls" role="toolbar" aria-label="Tree controls">
+      <div class="wish-counter" id="wishCounter" aria-live="polite" title="Ornaments unwrapped so far">
+        <span class="counter-star" aria-hidden="true">✦</span>
+        <span><strong id="openedCount">0</strong> / <span id="totalCount">20</span> unwrapped</span>
+      </div>
+
+      <button
+        type="button"
+        class="control-pill"
+        id="lightsToggle"
+        aria-pressed="true"
+        title="Toggle twinkling fairy lights"
+      >
+        <span class="pill-icon" aria-hidden="true">✨</span>
+        <span class="pill-label">Lights On</span>
+      </button>
+
+      <button
+        type="button"
+        class="control-pill"
+        id="soundToggle"
+        aria-pressed="true"
+        title="Toggle gentle music-box chimes"
+      >
+        <span class="pill-icon" aria-hidden="true">🔔</span>
+        <span class="pill-label">Chimes On</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Centerpiece Christmas Tree Stage -->
+  <main class="tree-stage" id="treeStage">
+    <div class="tree-wrapper">
+      <div class="tree-halo" aria-hidden="true"></div>
+      <svg
+        id="christmasTreeSvg"
+        class="christmas-tree-svg"
+        viewBox="0 0 700 880"
+        role="img"
+        aria-label="A richly decorated Christmas tree with interactive ornaments"
+        xmlns="http://www.w3.org/2000/svg"
+      ></svg>
+
+      <!-- Floating Tooltip for Hover / Focus -->
+      <div class="ornament-tooltip" id="ornamentTooltip" role="status" aria-hidden="true">
+        <span class="tooltip-name" id="tooltipName"></span>
+        <span class="tooltip-hint" id="tooltipHint">Click to open</span>
+      </div>
+
+      <!-- Sparkle Burst Layer -->
+      <div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <!-- Gentle Footer Hint / Celebration Banner when all unwrapped -->
+  <footer class="site-footer">
+    <p class="footer-note" id="footerNote">
+      Every decoration holds a quiet wish — take your time unwrapping them.
+    </p>
+  </footer>
+
+  <!-- Loving Message Keepsake Modal -->
+  <div
+    class="wish-modal-backdrop"
+    id="wishModalBackdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+    aria-describedby="modalMessage"
+    hidden
+  >
+    <div class="wish-card" id="wishCard">
+      <button
+        type="button"
+        class="modal-close-btn"
+        id="modalCloseBtn"
+        aria-label="Close wish message"
+      >
+        ✕
+      </button>
+
+      <div class="card-corner card-corner-tl" aria-hidden="true"></div>
+      <div class="card-corner card-corner-tr" aria-hidden="true"></div>
+      <div class="card-corner card-corner-bl" aria-hidden="true"></div>
+      <div class="card-corner card-corner-br" aria-hidden="true"></div>
+
+      <div class="modal-ornament-showcase" id="modalOrnamentShowcase" aria-hidden="true"></div>
+
+      <p class="modal-category" id="modalCategory"></p>
+      <h2 class="modal-title" id="modalTitle"></h2>
+
+      <div class="modal-divider" aria-hidden="true">
+        <span></span>
+        <i>✦</i>
+        <span></span>
+      </div>
+
+      <blockquote class="modal-message" id="modalMessage"></blockquote>
+      <p class="modal-signature" id="modalSignature"></p>
+
+      <div class="modal-footer-nav">
+        <button type="button" class="nav-pill" id="prevWishBtn" aria-label="Previous ornament wish">
+          ← Previous
+        </button>
+        <span class="modal-index-badge" id="modalIndexBadge">1 of 20</span>
+        <button type="button" class="nav-pill" id="nextWishBtn" aria-label="Next ornament wish">
+          Next →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
