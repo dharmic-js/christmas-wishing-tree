@@ -117,6 +117,13 @@ function init() {
   const DEFAULT_TARGET = new THREE.Vector3(0, 1.82, -1.35);
   camera.position.copy(DEFAULT_CAM_POS);
 
+  let activeInspectMesh = null;
+  let activeGiftIndex = -1;
+  let cameraAnimating = false;
+  let desiredCamPos = DEFAULT_CAM_POS.clone();
+  let desiredTarget = DEFAULT_TARGET.clone();
+  let hoverGiftId = null;
+
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(DEFAULT_TARGET);
   controls.enableDamping = true;
@@ -141,7 +148,10 @@ function init() {
   }
   updateCameraFovForViewport();
 
-  // Balanced Cabin Illumination: Soft sky fill + warm room ambience + crisp moonlight through window
+  // Balanced Cabin Illumination: Soft sky fill + warm cabin timber ambient + moonlight through window
+  const ambientWarm = new THREE.AmbientLight('#5e3722', 0.55);
+  scene.add(ambientWarm);
+
   const hemiLight = new THREE.HemisphereLight('#9ec2eb', '#4d2b18', 0.68);
   scene.add(hemiLight);
 
@@ -171,13 +181,6 @@ function init() {
   const inspectSpotLight = new THREE.PointLight('#ffe8a6', 0, 5.5, 1.4);
   inspectSpotLight.position.set(0.35, 1.9, 2.35);
   scene.add(inspectSpotLight);
-
-  let activeInspectMesh = null;
-  let activeGiftIndex = -1;
-  let cameraAnimating = false;
-  let desiredCamPos = DEFAULT_CAM_POS.clone();
-  let desiredTarget = DEFAULT_TARGET.clone();
-  let hoverGiftId = null;
 
   function updateProgressUI() {
     const count = openedIds.size;
