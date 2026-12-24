@@ -5,9 +5,10 @@ import { buildCabinEnvironment } from './three/cabinBuilder.js';
 import { buildChristmasTree3D } from './three/treeBuilder.js';
 import { build3DGiftTreasure, buildGiftsUnderTree3D } from './three/giftsBuilder.js';
 import { buildCabinCharacters3D } from './three/charactersBuilder.js';
-import { createJingleBellsBGM } from './utils/jingleBellsBgm.js';
+import { buildVinylPlayer3D } from './three/vinylPlayerBuilder.js';
+import { createAlwaysVinylBGM } from './utils/alwaysVinylBgm.js';
 
-const SPECIAL_GIFT_ID = 'gift-black-cat';
+const SEVENTH_GIFT_INDEX = GIFTS.length - 1;
 
 function init() {
   const canvas = document.getElementById('cabinCanvas');
@@ -39,50 +40,49 @@ function init() {
   const prevGiftBtn = document.getElementById('prevGiftBtn');
   const nextGiftBtn = document.getElementById('nextGiftBtn');
 
-  // Always start with all 7 gifts closed on every page load
-  const openedIds = new Set();
+  // Always start with all 7 gifts closed on every page load.
+  // Any clicked box unwraps the next sequential gift (1 -> 2 -> ... -> 7).
+  const openedGiftIndices = new Set();
+  const boxToGiftIndex = new Map();
+  const giftIndexToBoxId = new Map();
   totalCountEl.textContent = String(GIFTS.length);
 
-  // ---- 1. Continuous Jingle Bells BGM ----
-  const bgm = createJingleBellsBGM({
-    onStateChange: () => syncBgmButton()
-  });
+  let vinylPlayer = null;
+
+  // ---- 1. Continuous Vinyl "Always" BGM ----
+  const bgm = createAlwaysVinylBGM();
 
   function syncBgmButton() {
-    const enabled = bgm.isEnabled();
-    bgmToggle.setAttribute('aria-pressed', String(enabled));
-    if (!enabled) {
-      bgmLabel.textContent = 'Jingle Bells Off';
+    const playing = bgm.isPlaying();
+    const needsGesture = bgm.needsGesture();
+    const visualSpinning = !bgm.isUserPaused();
+    bgmToggle.setAttribute('aria-pressed', String(!bgm.isUserPaused()));
+
+    if (bgm.isUserPaused()) {
+      bgmLabel.textContent = 'Vinyl Paused';
       bgmToggle.classList.remove('needs-gesture');
-    } else if (bgm.isRunning()) {
-      bgmLabel.textContent = 'Jingle Bells Playing';
+    } else if (playing) {
+      bgmLabel.textContent = 'Always Playing';
       bgmToggle.classList.remove('needs-gesture');
-    } else {
-      bgmLabel.textContent = 'Tap for Jingle Bells';
+    } else if (needsGesture) {
+      bgmLabel.textContent = 'Tap to Play Always';
       bgmToggle.classList.add('needs-gesture');
+    } else {
+      bgmLabel.textContent = 'Always Playing';
+      bgmToggle.classList.remove('needs-gesture');
+    }
+
+    if (vinylPlayer) {
+      vinylPlayer.setPlaying(visualSpinning);
     }
   }
 
-  bgm.tryStart().then(syncBgmButton);
+  bgm.onStateChange(syncBgmButton);
+  bgm.init();
+  syncBgmButton();
 
-  const unlockAudioOnce = async () => {
-    if (!bgm.isEnabled()) return;
-    const started = await bgm.tryStart();
-    syncBgmButton();
-    if (started) {
-      for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend']) {
-        window.removeEventListener(ev, unlockAudioOnce, true);
-      }
-    }
-  };
-  for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown', 'touchstart', 'touchend']) {
-    window.addEventListener(ev, unlockAudioOnce, true);
-  }
-
-  bgmToggle.addEventListener('click', async () => {
-    const next = !bgm.isEnabled();
-    bgm.setEnabled(next);
-    if (next) await bgm.tryStart();
+  bgmToggle.addEventListener('click', () => {
+    bgm.toggle();
     syncBgmButton();
   });
 
@@ -165,9 +165,9 @@ function init() {
     fireplaceRotY: -0.44
   });
 
-  for (const id of openedIds) {
-    gifts3D.setOpened(id, true);
-  }
+  vinylPlayer = buildVinylPlayer3D();
+  scene.add(vinylPlayer.vinylGroup);
+  syncBgmButton();
 
   // ---- 3. Floating 3D Symbol Inspection Pedestal + Cat Delivery ----
   const inspectGroup = new THREE.Group();
@@ -181,7 +181,7 @@ function init() {
   const inspectAnchor = new THREE.Vector3(0, 2.22, 0.45);
 
   function updateProgressUI() {
-    const count = openedIds.size;
+    const count = openedGiftIndices.size;
     openedCountEl.textContent = String(count);
     giftCounter.classList.toggle('all-complete', count >= GIFTS.length);
 
@@ -191,6 +191,30 @@ function init() {
     }
   }
   updateProgressUI();
+
+  function getNextUnopenedIndex() {
+    for (let i = 0; i < GIFTS.length; i++) {
+      if (!openedGiftIndices.has(i)) return i;
+    }
+    return SEVENTH_GIFT_INDEX;
+  }
+
+  function getRemainingUnmappedBoxId() {
+    const free = GIFTS.find((g) => !boxToGiftIndex.has(g.id));
+    return free ? free.id : GIFTS[SEVENTH_GIFT_INDEX].id;
+  }
+
+  function bindBoxToGiftIndex(boxId, seqIdx) {
+    boxToGiftIndex.set(boxId, seqIdx);
+    giftIndexToBoxId.set(seqIdx, boxId);
+  }
+
+  function getOrAssignBoxForIndex(seqIdx) {
+    if (giftIndexToBoxId.has(seqIdx)) return giftIndexToBoxId.get(seqIdx);
+    const boxId = getRemainingUnmappedBoxId();
+    bindBoxToGiftIndex(boxId, seqIdx);
+    return boxId;
+  }
 
   function showCatDialogue() {
     catDialogueBox.hidden = false;
@@ -206,17 +230,23 @@ function init() {
     }, 260);
   }
 
-  function triggerBlackCatDelivery() {
+  function triggerBlackCatDelivery(preferredBoxId = null) {
     if (catDeliveryState !== 'waiting') {
       if (catDeliveryState === 'arrived') showCatDialogue();
       return;
     }
 
+    const seventhBoxId =
+      preferredBoxId ||
+      giftIndexToBoxId.get(SEVENTH_GIFT_INDEX) ||
+      getRemainingUnmappedBoxId();
+    bindBoxToGiftIndex(seventhBoxId, SEVENTH_GIFT_INDEX);
+
     catDeliveryState = 'delivering';
     hideTooltip();
 
-    const specialGiftGroup = gifts3D.getGiftGroup(SPECIAL_GIFT_ID);
-    const specialWorldPos = gifts3D.getGiftWorldFocusPoint(SPECIAL_GIFT_ID);
+    const specialGiftGroup = gifts3D.getGiftGroup(seventhBoxId);
+    const specialWorldPos = gifts3D.getGiftWorldFocusPoint(seventhBoxId);
 
     // Pull camera back slightly & aim softly to watch the black cat hop from window to tree to front!
     desiredTarget.set(-0.4, 0.58, 0.4);
@@ -233,31 +263,32 @@ function init() {
   }
 
   function firstSixOpened() {
-    return GIFTS.slice(0, 6).every((g) => openedIds.has(g.id));
+    for (let i = 0; i < SEVENTH_GIFT_INDEX; i++) {
+      if (!openedGiftIndices.has(i)) return false;
+    }
+    return true;
   }
 
-  function showGiftReveal(giftId) {
-    if (giftId === SPECIAL_GIFT_ID && catDeliveryState === 'waiting') {
-      triggerBlackCatDelivery();
+  function showGiftRevealByIndex(seqIdx) {
+    if (seqIdx < 0 || seqIdx >= GIFTS.length) return;
+    if (seqIdx === SEVENTH_GIFT_INDEX && catDeliveryState === 'waiting' && !openedGiftIndices.has(SEVENTH_GIFT_INDEX)) {
+      triggerBlackCatDelivery(giftIndexToBoxId.get(SEVENTH_GIFT_INDEX) || getRemainingUnmappedBoxId());
       return;
     }
 
-    const idx = GIFTS.findIndex((g) => g.id === giftId);
-    if (idx === -1) return;
-    const gift = GIFTS[idx];
-    activeGiftIndex = idx;
+    const boxId = getOrAssignBoxForIndex(seqIdx);
+    const gift = GIFTS[seqIdx];
+    activeGiftIndex = seqIdx;
 
     hideCatDialogue();
 
-    if (!openedIds.has(gift.id)) {
-      openedIds.add(gift.id);
-    }
-    gifts3D.setOpened(gift.id, true);
+    openedGiftIndices.add(seqIdx);
+    gifts3D.setOpened(boxId, true);
 
-    if (gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived') {
+    if (seqIdx === SEVENTH_GIFT_INDEX && catDeliveryState === 'arrived') {
       gifts3D.spawnBurstAtWorldPos(characters.getBlackCatGiftWorldPos());
     } else {
-      gifts3D.spawnBurstAtGift(gift.id);
+      gifts3D.spawnBurstAtGift(boxId);
     }
     bgm.playUnwrapSparkleChime();
     updateProgressUI();
@@ -270,14 +301,14 @@ function init() {
     inspectGroup.add(activeInspectMesh);
 
     const spawnOrigin =
-      gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived'
+      seqIdx === SEVENTH_GIFT_INDEX && catDeliveryState === 'arrived'
         ? characters.getBlackCatGiftWorldPos()
-        : gifts3D.getGiftWorldFocusPoint(gift.id);
+        : gifts3D.getGiftWorldFocusPoint(boxId);
     inspectGroup.position.copy(spawnOrigin);
     inspectGroup.visible = true;
 
     // Center the revolving 3D symbol directly above the centered letter card
-    if (gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived') {
+    if (seqIdx === SEVENTH_GIFT_INDEX && catDeliveryState === 'arrived') {
       inspectAnchor.set(0, 1.48, 2.25);
       desiredTarget.set(0, 0.92, 2.15);
       desiredCamPos.set(0, 1.42, 4.45);
@@ -294,12 +325,36 @@ function init() {
     revealCategory.textContent = gift.giftSubtitle;
     revealTitle.textContent = gift.giftTitle;
     revealMessage.textContent = gift.message;
-    revealIndexBadge.textContent = `${idx + 1} of ${GIFTS.length}`;
+    revealIndexBadge.textContent = `${seqIdx + 1} of ${GIFTS.length}`;
     letterCard.scrollTop = 0;
 
     revealDock.hidden = false;
     window.requestAnimationFrame(() => revealDock.classList.add('is-visible'));
     hideTooltip();
+  }
+
+  function handleBoxClicked(clickedBoxId) {
+    if (boxToGiftIndex.has(clickedBoxId)) {
+      const assignedIdx = boxToGiftIndex.get(clickedBoxId);
+      if (assignedIdx === SEVENTH_GIFT_INDEX && !openedGiftIndices.has(SEVENTH_GIFT_INDEX)) {
+        if (catDeliveryState === 'arrived') {
+          showCatDialogue();
+        } else {
+          triggerBlackCatDelivery(clickedBoxId);
+        }
+        return;
+      }
+      showGiftRevealByIndex(assignedIdx);
+      return;
+    }
+
+    const nextIdx = getNextUnopenedIndex();
+    bindBoxToGiftIndex(clickedBoxId, nextIdx);
+    if (nextIdx === SEVENTH_GIFT_INDEX) {
+      triggerBlackCatDelivery(clickedBoxId);
+    } else {
+      showGiftRevealByIndex(nextIdx);
+    }
   }
 
   function finishCatReturnToWindow() {
@@ -309,10 +364,11 @@ function init() {
     desiredTarget.copy(DEFAULT_TARGET);
     cameraAnimating = true;
 
+    const seventhBoxId = giftIndexToBoxId.get(SEVENTH_GIFT_INDEX) || GIFTS[SEVENTH_GIFT_INDEX].id;
     characters.returnBlackCatToWindow(
       () => {
-        gifts3D.returnGiftToTree(SPECIAL_GIFT_ID);
-        gifts3D.setOpened(SPECIAL_GIFT_ID, true);
+        gifts3D.returnGiftToTree(seventhBoxId);
+        gifts3D.setOpened(seventhBoxId, true);
       },
       () => {
         catDeliveryState = 'waiting';
@@ -322,7 +378,7 @@ function init() {
 
   function closeGiftReveal() {
     if (activeGiftIndex === -1) return;
-    const wasOnSeventhGift = GIFTS[activeGiftIndex]?.id === SPECIAL_GIFT_ID;
+    const wasOnSeventhGift = activeGiftIndex === SEVENTH_GIFT_INDEX;
     activeGiftIndex = -1;
     revealDock.classList.remove('is-visible');
     window.setTimeout(() => {
@@ -342,9 +398,9 @@ function init() {
       return;
     }
 
-    // If all 6 initial gifts are now unwrapped and the 7th hasn't been delivered yet, start the Black Cat delivery!
-    if (firstSixOpened() && !openedIds.has(SPECIAL_GIFT_ID) && catDeliveryState === 'waiting') {
-      window.setTimeout(triggerBlackCatDelivery, 380);
+    // If all 6 initial gifts are now unwrapped and the 7th hasn't been opened yet, start the Black Cat delivery!
+    if (firstSixOpened() && !openedGiftIndices.has(SEVENTH_GIFT_INDEX) && catDeliveryState === 'waiting') {
+      window.setTimeout(() => triggerBlackCatDelivery(), 380);
       return;
     }
 
@@ -357,23 +413,33 @@ function init() {
     if (activeGiftIndex === -1) return;
 
     // Once the 7th gift is reached and the user tries to move forward, close letter & send cat back to window
-    if (activeGiftIndex === GIFTS.length - 1 && delta > 0) {
+    if (activeGiftIndex === SEVENTH_GIFT_INDEX && delta > 0) {
       closeGiftReveal();
+      return;
+    }
+
+    // When moving backwards from Gift 1 before Gift 7 is unlocked, stay in opened range
+    if (activeGiftIndex === 0 && delta < 0 && !openedGiftIndices.has(SEVENTH_GIFT_INDEX)) {
+      const highestOpened = Math.max(0, ...openedGiftIndices);
+      if (highestOpened > 0) {
+        showGiftRevealByIndex(highestOpened);
+      }
       return;
     }
 
     const nextIdx = (activeGiftIndex + delta + GIFTS.length) % GIFTS.length;
-    const targetGift = GIFTS[nextIdx];
-    if (targetGift.id === SPECIAL_GIFT_ID && catDeliveryState === 'waiting') {
+    if (nextIdx === SEVENTH_GIFT_INDEX && !openedGiftIndices.has(SEVENTH_GIFT_INDEX) && catDeliveryState === 'waiting') {
       closeGiftReveal();
-      window.setTimeout(triggerBlackCatDelivery, 320);
+      if (!firstSixOpened()) {
+        window.setTimeout(() => triggerBlackCatDelivery(), 320);
+      }
       return;
     }
-    showGiftReveal(targetGift.id);
+    showGiftRevealByIndex(nextIdx);
   }
 
   catOpenGiftBtn.addEventListener('click', () => {
-    showGiftReveal(SPECIAL_GIFT_ID);
+    showGiftRevealByIndex(SEVENTH_GIFT_INDEX);
   });
 
   catDismissBtn.addEventListener('click', () => {
@@ -408,12 +474,31 @@ function init() {
     pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   }
 
-  function showTooltip(gift, clientX, clientY) {
+  function showBoxTooltip(boxId, clientX, clientY) {
     if (activeGiftIndex !== -1 || catDeliveryState === 'delivering') return;
-    tooltipName.textContent = `${gift.symbol} ${gift.name}`;
-    tooltipHint.textContent = openedIds.has(gift.id)
-      ? 'Read again'
-      : gift.tagLabel;
+    if (boxToGiftIndex.has(boxId)) {
+      const idx = boxToGiftIndex.get(boxId);
+      const gift = GIFTS[idx];
+      tooltipName.textContent = `${gift.symbol} Gift #${idx + 1} · ${gift.name}`;
+      tooltipHint.textContent = openedGiftIndices.has(idx) ? 'Read again' : 'Click to open';
+    } else {
+      const nextIdx = getNextUnopenedIndex();
+      const nextGift = GIFTS[nextIdx];
+      tooltipName.textContent = `${nextGift.symbol} Next: Gift #${nextIdx + 1} · ${nextGift.name}`;
+      tooltipHint.textContent = nextIdx === SEVENTH_GIFT_INDEX ? 'Click to invite the black cat' : 'Click to unwrap in order';
+    }
+    tooltip.style.left = `${clientX}px`;
+    tooltip.style.top = `${clientY - 14}px`;
+    tooltip.classList.add('visible');
+    tooltip.setAttribute('aria-hidden', 'false');
+  }
+
+  function showVinylTooltip(clientX, clientY) {
+    if (activeGiftIndex !== -1) return;
+    tooltipName.textContent = '💿 Vinyl Record Player · Always';
+    tooltipHint.textContent = bgm.isUserPaused()
+      ? 'Click turntable to play Always'
+      : 'Click turntable to pause Always';
     tooltip.style.left = `${clientX}px`;
     tooltip.style.top = `${clientY - 14}px`;
     tooltip.classList.add('visible');
@@ -439,22 +524,32 @@ function init() {
       const id = giftHits[0].object.userData.giftId;
       hoverGiftId = id;
       gifts3D.setHovered(id);
+      vinylPlayer.setHovered(false);
       canvas.classList.add('is-hovering-interactive');
-      const gift = GIFTS.find((g) => g.id === id);
-      if (gift) showTooltip(gift, e.clientX, e.clientY);
+      showBoxTooltip(id, e.clientX, e.clientY);
       return;
     }
+
+    if (hoverGiftId !== null) {
+      hoverGiftId = null;
+      gifts3D.setHovered(null);
+      hideTooltip();
+    }
+
+    const vinylHits = raycaster.intersectObjects(vinylPlayer.hitMeshes, false);
+    if (vinylHits.length > 0 && activeGiftIndex === -1) {
+      vinylPlayer.setHovered(true);
+      canvas.classList.add('is-hovering-interactive');
+      showVinylTooltip(e.clientX, e.clientY);
+      return;
+    }
+    vinylPlayer.setHovered(false);
 
     const fireHit = raycaster.intersectObject(cabin.fireplaceControls.fireTarget, false);
     if (fireHit.length > 0 && activeGiftIndex === -1) {
       canvas.classList.add('is-hovering-interactive');
     } else {
       canvas.classList.remove('is-hovering-interactive');
-    }
-
-    if (hoverGiftId !== null) {
-      hoverGiftId = null;
-      gifts3D.setHovered(null);
       hideTooltip();
     }
   });
@@ -470,7 +565,14 @@ function init() {
       const giftHits = raycaster.intersectObjects(gifts3D.hitMeshes, false);
       if (giftHits.length > 0) {
         const id = giftHits[0].object.userData.giftId;
-        showGiftReveal(id);
+        handleBoxClicked(id);
+        return;
+      }
+
+      const vinylHits = raycaster.intersectObjects(vinylPlayer.hitMeshes, false);
+      if (vinylHits.length > 0) {
+        bgm.toggle();
+        syncBgmButton();
         return;
       }
 
@@ -507,6 +609,7 @@ function init() {
     tree.update(elapsed);
     gifts3D.update(elapsed, delta);
     characters.update(elapsed, delta);
+    vinylPlayer.update(elapsed, delta);
 
     if (cameraAnimating) {
       camera.position.lerp(desiredCamPos, 0.08);
