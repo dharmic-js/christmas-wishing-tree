@@ -7,27 +7,7 @@ import { build3DGiftTreasure, buildGiftsUnderTree3D } from './three/giftsBuilder
 import { buildCabinCharacters3D } from './three/charactersBuilder.js';
 import { createJingleBellsBGM } from './utils/jingleBellsBgm.js';
 
-const STORAGE_KEY = 'starlightCabin7Letters.openedGifts.v1';
 const SPECIAL_GIFT_ID = 'gift-black-cat';
-
-function loadOpenedSet() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed) : new Set();
-  } catch {
-    return new Set();
-  }
-}
-
-function saveOpenedSet(set) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
-  } catch {
-    // Ignore storage errors cleanly
-  }
-}
 
 function init() {
   const canvas = document.getElementById('cabinCanvas');
@@ -59,7 +39,8 @@ function init() {
   const prevGiftBtn = document.getElementById('prevGiftBtn');
   const nextGiftBtn = document.getElementById('nextGiftBtn');
 
-  const openedIds = loadOpenedSet();
+  // Always start with all 7 gifts closed on every page load
+  const openedIds = new Set();
   totalCountEl.textContent = String(GIFTS.length);
 
   // ---- 1. Continuous Jingle Bells BGM ----
@@ -270,7 +251,6 @@ function init() {
 
     if (!openedIds.has(gift.id)) {
       openedIds.add(gift.id);
-      saveOpenedSet(openedIds);
     }
     gifts3D.setOpened(gift.id, true);
 

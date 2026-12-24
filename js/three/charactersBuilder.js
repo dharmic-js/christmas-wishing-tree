@@ -3,65 +3,61 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createFabricTextures, createGlowSpriteTexture, createTartanTexture } from './textures.js';
 
 /**
- * Generates a snug, natural 3D shawl-blanket geometry that actually wraps:
- * - Behind both partners' backs (z ~ -0.19)
- * - Directly OVER top of their shoulders (resting snugly on y ~ 1.18..1.28)
- * - Down over their outer arms & front chests (parting softly in front so faces & mugs peek out)
- * - Flowing smoothly down over their thighs & knees (z ~ +0.44, y ~ 0.42)
+ * Builds one symmetric half-wing (`side = -1` left, `side = +1` right) of a snug
+ * over-the-back, over-the-shoulder blanket that stays HALF-OPEN down the front chest
+ * (revealing the cuddling couple's sweaters, arms & cocoa mugs) and tucks together
+ * over their laps & knees down to mid-shin.
  */
-function createFittedOverShoulderBlanket(uSegs = 44, vSegs = 24) {
+function createBlanketWingGeometry(side, uSegs = 22, vSegs = 24) {
   const geo = new THREE.BufferGeometry();
   const positions = [];
   const uvs = [];
   const indices = [];
 
   for (let iv = 0; iv <= vSegs; iv++) {
-    const v = iv / vSegs; // 0 = front chest collar edge -> 0.35 = over top of shoulders -> 0.65 = down behind backs -> 1 = wrapped around lower back/sides OR wait:
-    // Let's parameterize cleanly:
-    // u = 0..1 across width (left outside shoulder x = -0.46 -> center x = 0 -> right outside shoulder x = +0.46)
-    // v = 0..1 from back-lower waist (behind their backs) -> UP over top of their shoulders -> DOWN across front chests & knees!
+    const v = iv / vSegs; // 0 = lower back -> 0.36 = top of shoulders -> 0.54 = upper front -> 1.0 = knee drape
     for (let iu = 0; iu <= uSegs; iu++) {
-      const u = iu / uSegs; // 0 = left, 1 = right
-      const edgeDist = Math.abs(u - 0.5) * 2; // 0 at center, 1 at outer edges
-      const sideSign = u < 0.5 ? -1 : 1;
+      const u = iu / uSegs; // 0 = inner seam/lapel edge, 1 = outer arm/shoulder edge
 
-      // Guy (left, u < 0.5) is slightly taller than girl (right, u > 0.5)
-      const shoulderHeight = THREE.MathUtils.lerp(1.27, 1.17, u) - Math.pow(edgeDist, 2.2) * 0.05;
-      // Slight cozy V-dip in the very front-center where they cuddle & hold mugs
-      const frontCenterDip = Math.exp(-Math.pow((u - 0.5) / 0.22, 2)) * 0.14;
+      const outerX = side * 0.46;
+      const shoulderPeak = side < 0 ? 1.26 : 1.17;
+      const shoulderHeight = THREE.MathUtils.lerp(1.22, shoulderPeak - 0.04, u);
 
-      let x = THREE.MathUtils.lerp(-0.46, 0.46, u);
+      let x;
       let y;
       let z;
 
-      if (v <= 0.34) {
-        // Back panel rising from lower back up to top of shoulders
-        const t = v / 0.34;
+      if (v <= 0.36) {
+        // Back panel: meets cleanly at x = 0 behind both backs
+        const t = v / 0.36;
+        x = THREE.MathUtils.lerp(0, outerX, u);
         y = THREE.MathUtils.lerp(0.64, shoulderHeight, t);
-        z = THREE.MathUtils.lerp(-0.21, -0.14, t) - (1 - edgeDist) * 0.03;
-      } else if (v <= 0.52) {
-        // Smooth curve directly OVER the top of their backs & shoulders
-        const t = (v - 0.34) / 0.18;
-        const arch = Math.sin(t * Math.PI) * 0.045;
-        y = shoulderHeight + arch - t * frontCenterDip * 0.45;
-        z = THREE.MathUtils.lerp(-0.14, 0.09, t);
-        x += sideSign * edgeDist * 0.035;
+        z = THREE.MathUtils.lerp(-0.21, -0.14, t) - (1 - u) * 0.025;
+      } else if (v <= 0.54) {
+        // Over top of backs & shoulders, opening slightly behind/around their necks
+        const t = (v - 0.36) / 0.18;
+        const innerX = side * THREE.MathUtils.lerp(0.0, 0.18, Math.pow(t, 0.8));
+        x = THREE.MathUtils.lerp(innerX, outerX + side * 0.03, u);
+        y = shoulderHeight + Math.sin(t * Math.PI) * 0.04;
+        z = THREE.MathUtils.lerp(-0.14, 0.08, t);
       } else {
-        // Drapes warmly down across front chests, laps, and completely covers knees
-        const t = (v - 0.52) / 0.48;
-        const startY = shoulderHeight - frontCenterDip * 0.45;
-        const endY = 0.42 + edgeDist * 0.08;
+        // Front drape: HALF-OPEN down the upper chest (v = 0.54..0.76), then closing gently over lap & knees (v = 0.76..1.0)
+        const t = (v - 0.54) / 0.46;
+        const openRatio = t < 0.48 ? Math.cos((t / 0.48) * Math.PI * 0.5) : 0; // 1 at chest -> 0 at lap
+        const innerX = side * (0.18 * openRatio - (t >= 0.48 ? 0.02 : 0));
+        x = THREE.MathUtils.lerp(innerX, outerX + side * (0.04 + Math.sin(t * Math.PI) * 0.03), u);
+
+        const startY = shoulderHeight - (1 - u) * 0.08;
+        const endY = 0.42 + u * 0.08;
         y = THREE.MathUtils.lerp(startY, endY, Math.pow(t, 0.92));
 
-        // Swells gently forward over laps & knees (t ~ 0.65) then hangs smoothly
         const kneeBump = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.58) * 0.35;
-        z = 0.09 + kneeBump;
-        x += sideSign * edgeDist * (0.04 + Math.sin(t * Math.PI) * 0.04);
+        z = 0.08 + kneeBump - (1 - u) * openRatio * 0.02;
       }
 
-      const fold = Math.sin(u * Math.PI * 10 + v * 4) * 0.008;
+      const fold = Math.sin(u * Math.PI * 5 + v * 4) * 0.007;
       positions.push(x, y + fold, z + fold * 0.5);
-      uvs.push(u * 2.2, v * 2.2);
+      uvs.push(u * 1.2, v * 2.2);
     }
   }
 
@@ -71,8 +67,13 @@ function createFittedOverShoulderBlanket(uSegs = 44, vSegs = 24) {
       const b = a + 1;
       const c = a + (uSegs + 1);
       const d = c + 1;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      if (side < 0) {
+        indices.push(a, b, c);
+        indices.push(b, d, c);
+      } else {
+        indices.push(a, c, b);
+        indices.push(b, c, d);
+      }
     }
   }
 
@@ -403,7 +404,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset: 3.4
   });
 
-  // SNUG OVER-THE-BACK & OVER-THE-SHOULDER DRAPED BLANKET (hugging bodies tightly, zero floating hoop)
+  // HALF-OPEN OVER-THE-BACK & OVER-THE-SHOULDER DRAPED BLANKET (two symmetric wings meeting behind backs & across laps, open in front center!)
   const sharedBlanketMat = new THREE.MeshStandardMaterial({
     map: knitBlanketTex.map,
     bumpMap: knitBlanketTex.bumpMap,
@@ -416,22 +417,24 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     roughness: 0.88
   });
 
-  const cuddleBlanket = new THREE.Mesh(createFittedOverShoulderBlanket(), sharedBlanketMat);
-  cuddleBlanket.castShadow = true;
-  cuddleBlanket.receiveShadow = true;
-  couchAnchor.add(cuddleBlanket);
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(createBlanketWingGeometry(side), sharedBlanketMat);
+    wing.castShadow = true;
+    wing.receiveShadow = true;
+    couchAnchor.add(wing);
+  }
 
-  // Tartan soft shawl trim resting directly on top of their shoulders along the blanket edge
+  // Tartan lapel trim tracing the half-open front shawl V-opening and neck collar
   const shawlRimCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.34, 0.95, 0.08),
-    new THREE.Vector3(-0.44, 1.15, -0.02),
-    new THREE.Vector3(-0.22, 1.26, -0.09),
-    new THREE.Vector3(0.0, 1.21, -0.1),
-    new THREE.Vector3(0.22, 1.17, -0.09),
-    new THREE.Vector3(0.42, 1.07, -0.02),
-    new THREE.Vector3(0.32, 0.92, 0.08)
+    new THREE.Vector3(-0.02, 0.78, 0.35),
+    new THREE.Vector3(-0.18, 1.02, 0.18),
+    new THREE.Vector3(-0.18, 1.15, 0.08),
+    new THREE.Vector3(0.0, 1.22, -0.15),
+    new THREE.Vector3(0.18, 1.15, 0.08),
+    new THREE.Vector3(0.18, 1.01, 0.18),
+    new THREE.Vector3(0.02, 0.78, 0.35)
   ]);
-  const shawlRim = new THREE.Mesh(new THREE.TubeGeometry(shawlRimCurve, 36, 0.032, 8, false), blanketTrimMat);
+  const shawlRim = new THREE.Mesh(new THREE.TubeGeometry(shawlRimCurve, 40, 0.028, 8, false), blanketTrimMat);
   shawlRim.castShadow = true;
   couchAnchor.add(shawlRim);
 
