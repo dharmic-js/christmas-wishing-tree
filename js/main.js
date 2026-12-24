@@ -100,9 +100,9 @@ function init() {
   scene.background = new THREE.Color('#120905');
   scene.fog = new THREE.FogExp2('#160b07', 0.032);
 
-  const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 45);
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 45);
 
-  const DEFAULT_CAM_POS = new THREE.Vector3(0, 2.28, 6.25);
+  const DEFAULT_CAM_POS = new THREE.Vector3(0, 2.28, 6.78);
   const DEFAULT_TARGET = new THREE.Vector3(0, 1.82, -1.35);
   camera.position.copy(DEFAULT_CAM_POS);
 
@@ -122,17 +122,17 @@ function init() {
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
   controls.minDistance = 2.4;
-  controls.maxDistance = 8.4;
+  controls.maxDistance = 9.0;
   controls.minPolarAngle = 0.72;
   controls.maxPolarAngle = 1.52;
-  controls.minAzimuthAngle = -0.68;
-  controls.maxAzimuthAngle = 0.68;
+  controls.minAzimuthAngle = -0.82;
+  controls.maxAzimuthAngle = 0.72;
 
   function updateCameraFovForViewport() {
     const aspect = window.innerWidth / window.innerHeight;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.85 ? 60 : aspect < 1.2 ? 52 : 46;
-    DEFAULT_CAM_POS.z = aspect < 0.9 ? 7.4 : 6.25;
+    camera.fov = aspect < 0.85 ? 62 : aspect < 1.2 ? 55 : 50;
+    DEFAULT_CAM_POS.z = aspect < 0.9 ? 7.85 : 6.78;
     if (activeGiftIndex === -1 && !cameraAnimating && catDeliveryState === 'waiting') {
       camera.position.z = DEFAULT_CAM_POS.z;
     }
@@ -495,7 +495,7 @@ function init() {
 
   function showVinylTooltip(clientX, clientY) {
     if (activeGiftIndex !== -1) return;
-    tooltipName.textContent = '💿 Vinyl Record Player · Always';
+    tooltipName.textContent = '💿 Vinyl Player · Always — Daniel Caesar';
     tooltipHint.textContent = bgm.isUserPaused()
       ? 'Click turntable to play Always'
       : 'Click turntable to pause Always';

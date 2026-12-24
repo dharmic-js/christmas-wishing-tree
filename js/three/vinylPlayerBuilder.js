@@ -160,9 +160,9 @@ function createMusicNoteTexture(glyph, fillHex, glowHex) {
 export function buildVinylPlayer3D() {
   const root = new THREE.Group();
   root.name = 'VinylPlayerGroup';
-  // Positioned cleanly in view along the back log wall between the tree and fireplace
-  root.position.set(1.98, 0, -3.55);
-  root.rotation.y = -0.24;
+  // Positioned right beside the left armrest of the plush couch, angled gently toward the room
+  root.position.set(-5.06, 0, -0.94);
+  root.rotation.y = 0.42;
 
   const walnutTex = createWalnutTexture();
   const vinylTex = createVinylDiscTexture();
