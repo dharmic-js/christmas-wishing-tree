@@ -165,9 +165,9 @@ function init() {
   const hemiLight = new THREE.HemisphereLight('#9ec2eb', '#4d2b18', 0.68);
   scene.add(hemiLight);
 
-  const moonLight = new THREE.DirectionalLight('#9ecaff', 1.45);
-  moonLight.position.set(-4.6, 4.4, -5.8);
-  moonLight.target.position.set(-1.5, 0.5, 0.5);
+  const moonLight = new THREE.DirectionalLight('#9ecaff', 0.45);
+  moonLight.position.set(-4.0, 5.2, -5.5);
+  moonLight.target.position.set(-2.5, 1.4, -1.8);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(1024, 1024);
   moonLight.shadow.bias = -0.002;
@@ -193,11 +193,11 @@ function init() {
   inspectGroup.visible = false;
   scene.add(inspectGroup);
 
-  const inspectSpotLight = new THREE.PointLight('#ffe8a6', 0, 5.5, 1.4);
-  inspectSpotLight.position.set(0.35, 2.75, 2.35);
+  const inspectSpotLight = new THREE.PointLight('#ffe8a6', 0, 6.5, 1.4);
+  inspectSpotLight.position.set(0.75, 2.85, 2.65);
   scene.add(inspectSpotLight);
 
-  const inspectAnchor = new THREE.Vector3(0, 2.28, 0.45);
+  const inspectAnchor = new THREE.Vector3(0, 2.22, 0.45);
 
   function updateProgressUI() {
     const count = openedIds.size;
@@ -296,15 +296,15 @@ function init() {
     inspectGroup.position.copy(spawnOrigin);
     inspectGroup.visible = true;
 
-    // Position the 3D keepsake cleanly in the upper-center viewport while the letter card sits below
+    // Center the revolving 3D symbol directly above the centered letter card
     if (gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived') {
-      inspectAnchor.set(0, 1.62, 2.25);
-      desiredTarget.set(0, 1.05, 2.15);
-      desiredCamPos.set(0, 1.55, 4.45);
+      inspectAnchor.set(0, 1.48, 2.25);
+      desiredTarget.set(0, 0.92, 2.15);
+      desiredCamPos.set(0, 1.42, 4.45);
     } else {
-      inspectAnchor.set(0, 2.28, 0.45);
-      desiredTarget.set(0, 1.85, 0.35);
-      desiredCamPos.set(0, 2.02, 2.95);
+      inspectAnchor.set(0, 2.26, 0.45);
+      desiredTarget.set(0, 1.72, 0.35);
+      desiredCamPos.set(0, 1.98, 3.25);
     }
     cameraAnimating = true;
 
@@ -322,8 +322,27 @@ function init() {
     hideTooltip();
   }
 
+  function finishCatReturnToWindow() {
+    if (catDeliveryState !== 'arrived') return;
+    catDeliveryState = 'returning';
+    desiredCamPos.copy(DEFAULT_CAM_POS);
+    desiredTarget.copy(DEFAULT_TARGET);
+    cameraAnimating = true;
+
+    characters.returnBlackCatToWindow(
+      () => {
+        gifts3D.returnGiftToTree(SPECIAL_GIFT_ID);
+        gifts3D.setOpened(SPECIAL_GIFT_ID, true);
+      },
+      () => {
+        catDeliveryState = 'waiting';
+      }
+    );
+  }
+
   function closeGiftReveal() {
     if (activeGiftIndex === -1) return;
+    const wasOnSeventhGift = GIFTS[activeGiftIndex]?.id === SPECIAL_GIFT_ID;
     activeGiftIndex = -1;
     revealDock.classList.remove('is-visible');
     window.setTimeout(() => {
@@ -336,6 +355,12 @@ function init() {
         }
       }
     }, 260);
+
+    // If the user closed from the 7th gift after the cat brought it up front, return the cat to the window seat
+    if (wasOnSeventhGift && catDeliveryState === 'arrived') {
+      finishCatReturnToWindow();
+      return;
+    }
 
     // If all 6 initial gifts are now unwrapped and the 7th hasn't been delivered yet, start the Black Cat delivery!
     if (firstSixOpened() && !openedIds.has(SPECIAL_GIFT_ID) && catDeliveryState === 'waiting') {
@@ -350,6 +375,13 @@ function init() {
 
   function stepGift(delta) {
     if (activeGiftIndex === -1) return;
+
+    // Once the 7th gift is reached and the user tries to move forward, close letter & send cat back to window
+    if (activeGiftIndex === GIFTS.length - 1 && delta > 0) {
+      closeGiftReveal();
+      return;
+    }
+
     const nextIdx = (activeGiftIndex + delta + GIFTS.length) % GIFTS.length;
     const targetGift = GIFTS[nextIdx];
     if (targetGift.id === SPECIAL_GIFT_ID && catDeliveryState === 'waiting') {
@@ -423,7 +455,7 @@ function init() {
     raycaster.setFromCamera(pointer, camera);
 
     const giftHits = raycaster.intersectObjects(gifts3D.hitMeshes, false);
-    if (giftHits.length > 0 && activeGiftIndex === -1 && catDeliveryState !== 'delivering') {
+    if (giftHits.length > 0 && activeGiftIndex === -1 && catDeliveryState !== 'delivering' && catDeliveryState !== 'returning') {
       const id = giftHits[0].object.userData.giftId;
       hoverGiftId = id;
       gifts3D.setHovered(id);
@@ -454,7 +486,7 @@ function init() {
     updatePointer(e);
     raycaster.setFromCamera(pointer, camera);
 
-    if (activeGiftIndex === -1 && catDeliveryState !== 'delivering') {
+    if (activeGiftIndex === -1 && catDeliveryState !== 'delivering' && catDeliveryState !== 'returning') {
       const giftHits = raycaster.intersectObjects(gifts3D.hitMeshes, false);
       if (giftHits.length > 0) {
         const id = giftHits[0].object.userData.giftId;
@@ -506,14 +538,14 @@ function init() {
 
     if (inspectGroup.visible && activeInspectMesh) {
       inspectGroup.position.lerp(
-        new THREE.Vector3(inspectAnchor.x, inspectAnchor.y + Math.sin(elapsed * 2) * 0.04, inspectAnchor.z),
+        new THREE.Vector3(inspectAnchor.x, inspectAnchor.y + Math.sin(elapsed * 2) * 0.035, inspectAnchor.z),
         0.09
       );
-      const s = THREE.MathUtils.lerp(activeInspectMesh.scale.x, 1.32, 0.12);
+      const s = THREE.MathUtils.lerp(activeInspectMesh.scale.x, 1.24, 0.12);
       activeInspectMesh.scale.setScalar(s);
       activeInspectMesh.rotation.y += delta * 0.65;
-      inspectSpotLight.position.set(inspectAnchor.x + 0.35, inspectAnchor.y + 0.45, inspectAnchor.z + 1.6);
-      inspectSpotLight.intensity = THREE.MathUtils.lerp(inspectSpotLight.intensity, 4.8, 0.1);
+      inspectSpotLight.position.set(inspectAnchor.x + 0.85, inspectAnchor.y + 0.75, inspectAnchor.z + 2.2);
+      inspectSpotLight.intensity = THREE.MathUtils.lerp(inspectSpotLight.intensity, 1.15, 0.1);
     } else {
       inspectSpotLight.intensity = THREE.MathUtils.lerp(inspectSpotLight.intensity, 0, 0.12);
     }

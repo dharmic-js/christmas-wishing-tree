@@ -3,55 +3,65 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createFabricTextures, createGlowSpriteTexture, createTartanTexture } from './textures.js';
 
 /**
- * Evaluates a point on the seamless 360° enveloping blanket that wraps behind
- * the couple's backs & shoulders, dips gently across their front chests, swells
- * over their thighs & knees, and ends at mid-shin so their lower legs & slippers show.
+ * Generates a snug, natural 3D shawl-blanket geometry that actually wraps:
+ * - Behind both partners' backs (z ~ -0.19)
+ * - Directly OVER top of their shoulders (resting snugly on y ~ 1.18..1.28)
+ * - Down over their outer arms & front chests (parting softly in front so faces & mugs peek out)
+ * - Flowing smoothly down over their thighs & knees (z ~ +0.44, y ~ 0.42)
  */
-function evalBlanketPoint(u, v) {
-  const angle = u * Math.PI * 2; // 0 = front center, PI/2 = left, PI = back center, 3PI/2 = right
-  const sinA = Math.sin(angle);
-  const cosA = Math.cos(angle);
-  const isFront = cosA >= 0;
-
-  // Elliptical width enclosing both cuddling partners side by side
-  const rx = 0.56 + Math.sin(v * Math.PI * 0.75) * 0.05;
-  const x = -sinA * rx;
-
-  // Depth swells forward over thighs/knees (v ~ 0.65) in front while hugging backs behind
-  const backZ = -0.27 - v * 0.02;
-  const frontKneeCurve = Math.sin(Math.min(1, v * 1.15) * Math.PI * 0.55);
-  const frontZ = 0.18 + frontKneeCurve * 0.42;
-  const z = isFront ? cosA * frontZ - 0.02 : cosA * Math.abs(backZ) - 0.02;
-
-  // Top edge is higher behind their backs/shoulders and dips smoothly in front for mugs/chests
-  const backFactor = Math.max(0, -cosA);
-  const frontFactor = Math.max(0, cosA);
-  const yTop = 1.03 + Math.pow(backFactor, 0.75) * 0.12 - Math.pow(frontFactor, 1.3) * 0.15;
-
-  // Bottom hem drapes partway down their knees/shins in front (y ~ 0.32) so lower legs & slippers clearly show
-  const yBot = isFront ? 0.32 + (1 - frontFactor) * 0.26 : 0.62;
-
-  // Smooth knee shelf contour in front so the blanket visibly rests over real knees before dropping
-  const vShaped = isFront ? Math.pow(v, 1.25) : v;
-  const fold = Math.sin(u * Math.PI * 12 + v * 2.5) * 0.01 * (0.25 + v * 0.75);
-  const y = THREE.MathUtils.lerp(yTop, yBot, vShaped) + fold;
-
-  return { x, y, z: z + (isFront ? fold * 0.5 : -fold * 0.4) };
-}
-
-function createCuddleBlanketGeometry(uSegs = 48, vSegs = 20) {
+function createFittedOverShoulderBlanket(uSegs = 44, vSegs = 24) {
   const geo = new THREE.BufferGeometry();
   const positions = [];
   const uvs = [];
   const indices = [];
 
   for (let iv = 0; iv <= vSegs; iv++) {
-    const v = iv / vSegs;
+    const v = iv / vSegs; // 0 = front chest collar edge -> 0.35 = over top of shoulders -> 0.65 = down behind backs -> 1 = wrapped around lower back/sides OR wait:
+    // Let's parameterize cleanly:
+    // u = 0..1 across width (left outside shoulder x = -0.46 -> center x = 0 -> right outside shoulder x = +0.46)
+    // v = 0..1 from back-lower waist (behind their backs) -> UP over top of their shoulders -> DOWN across front chests & knees!
     for (let iu = 0; iu <= uSegs; iu++) {
-      const u = iu / uSegs;
-      const pt = evalBlanketPoint(u, v);
-      positions.push(pt.x, pt.y, pt.z);
-      uvs.push(u * 3.0, v * 1.4);
+      const u = iu / uSegs; // 0 = left, 1 = right
+      const edgeDist = Math.abs(u - 0.5) * 2; // 0 at center, 1 at outer edges
+      const sideSign = u < 0.5 ? -1 : 1;
+
+      // Guy (left, u < 0.5) is slightly taller than girl (right, u > 0.5)
+      const shoulderHeight = THREE.MathUtils.lerp(1.27, 1.17, u) - Math.pow(edgeDist, 2.2) * 0.05;
+      // Slight cozy V-dip in the very front-center where they cuddle & hold mugs
+      const frontCenterDip = Math.exp(-Math.pow((u - 0.5) / 0.22, 2)) * 0.14;
+
+      let x = THREE.MathUtils.lerp(-0.46, 0.46, u);
+      let y;
+      let z;
+
+      if (v <= 0.34) {
+        // Back panel rising from lower back up to top of shoulders
+        const t = v / 0.34;
+        y = THREE.MathUtils.lerp(0.64, shoulderHeight, t);
+        z = THREE.MathUtils.lerp(-0.21, -0.14, t) - (1 - edgeDist) * 0.03;
+      } else if (v <= 0.52) {
+        // Smooth curve directly OVER the top of their backs & shoulders
+        const t = (v - 0.34) / 0.18;
+        const arch = Math.sin(t * Math.PI) * 0.045;
+        y = shoulderHeight + arch - t * frontCenterDip * 0.45;
+        z = THREE.MathUtils.lerp(-0.14, 0.09, t);
+        x += sideSign * edgeDist * 0.035;
+      } else {
+        // Drapes warmly down across front chests, laps, and completely covers knees
+        const t = (v - 0.52) / 0.48;
+        const startY = shoulderHeight - frontCenterDip * 0.45;
+        const endY = 0.42 + edgeDist * 0.08;
+        y = THREE.MathUtils.lerp(startY, endY, Math.pow(t, 0.92));
+
+        // Swells gently forward over laps & knees (t ~ 0.65) then hangs smoothly
+        const kneeBump = Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.58) * 0.35;
+        z = 0.09 + kneeBump;
+        x += sideSign * edgeDist * (0.04 + Math.sin(t * Math.PI) * 0.04);
+      }
+
+      const fold = Math.sin(u * Math.PI * 10 + v * 4) * 0.008;
+      positions.push(x, y + fold, z + fold * 0.5);
+      uvs.push(u * 2.2, v * 2.2);
     }
   }
 
@@ -75,10 +85,10 @@ function createCuddleBlanketGeometry(uSegs = 48, vSegs = 20) {
 
 /**
  * Builds the living, cozy heart of the 3D cabin:
- * - A cute couple cuddling on the couch (taller guy + petite partner) with real 3D legs,
- *   trousers, socks & slippers on the floor, wrapped in an over-the-back shared blanket,
- *   with a ginger cat curled on their lap and both sipping steaming hot cocoa
- * - 6 additional cats scattered around the cabin
+ * - A cute couple cuddling on the couch (taller guy + petite partner) with natural relaxed
+ *   seated legs, socks & slippers on the floor, wrapped snugly in a blanket draped OVER their backs
+ *   and shoulders, with a ginger cat curled on their lap and both sipping hot beverages
+ * - 6 additional cats scattered around the cabin (including the Black Cat delivery & return)
  * - A golden retriever dog sleeping peacefully on a quilted cozy mat on the opposite side of the room
  */
 export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceOrigin, fireplaceRotY }) {
@@ -92,7 +102,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   const steamTex = createGlowSpriteTexture('rgba(255, 248, 236, 0.42)', 'rgba(255, 248, 236, 0)');
 
   // ---------------------------------------------------------------------------
-  // 1. CUDDLING COUPLE ON COUCH + LEGS + OVER-THE-BACK BLANKET + LAP CAT
+  // 1. CUDDLING COUPLE ON COUCH + OVER-THE-SHOULDER BLANKET + NATURAL LEGS
   // ---------------------------------------------------------------------------
   const couchAnchor = new THREE.Group();
   couchAnchor.position.copy(sofaOrigin);
@@ -131,6 +141,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     xPos,
     leanZ,
     turnY,
+    legAngleY = 0,
     torsoScaleY = 1,
     shoulderWidth = 0.4,
     headScale = 1,
@@ -144,75 +155,77 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset
   }) {
     const person = new THREE.Group();
-    person.position.set(xPos, 0.62, -0.07);
+    person.position.set(xPos, 0.62, -0.08);
 
-    // Upper body group (leans warmly inward while legs stay seated squarely on cushion & floor)
     const upperBody = new THREE.Group();
     upperBody.rotation.z = leanZ;
     upperBody.rotation.y = turnY;
     person.add(upperBody);
 
     const torsoH = 0.27 * torsoScaleY;
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.145, torsoH, 8, 16), sweaterMat);
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.138, torsoH, 8, 16), sweaterMat);
     torso.position.set(0, 0.14 + torsoH * 0.5, 0);
-    torso.scale.set(shoulderWidth / 0.36, 1, 0.76);
+    torso.scale.set(shoulderWidth / 0.37, 1, 0.74);
     torso.castShadow = true;
     torso.receiveShadow = true;
     upperBody.add(torso);
 
     const shoulderY = 0.28 + torsoH;
-    const shoulders = new THREE.Mesh(new RoundedBoxGeometry(shoulderWidth, 0.13, 0.22, 4, 0.055), sweaterMat);
+    const shoulders = new THREE.Mesh(new RoundedBoxGeometry(shoulderWidth, 0.12, 0.21, 4, 0.05), sweaterMat);
     shoulders.position.set(0, shoulderY - 0.04, -0.01);
     shoulders.castShadow = true;
     upperBody.add(shoulders);
 
-    // Seated Legs (Thighs along cushion -> Knees -> Shins dropping to floor -> Socks & Slippers)
-    const legRadius = 0.07 * legScale;
-    const shinRadius = 0.056 * legScale;
+    // Relaxed, natural seated legs tucked comfortably together on cushion & floor
+    const legRoot = new THREE.Group();
+    legRoot.rotation.y = legAngleY;
+    person.add(legRoot);
+
+    const legRadius = 0.064 * legScale;
+    const shinRadius = 0.052 * legScale;
     for (const side of [-1, 1]) {
-      const lx = side * (0.095 * legScale);
+      const lx = side * (0.068 * legScale);
       const legGroup = new THREE.Group();
       legGroup.position.set(lx, 0, 0);
 
-      // Thigh resting along the sofa seat cushion
-      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(legRadius, 0.38, 6, 12), pantsMat);
+      // Thigh resting along sofa seat cushion (stays cleanly beneath the blanket drape!)
+      const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(legRadius, 0.3, 6, 12), pantsMat);
       thigh.rotation.x = Math.PI / 2;
-      thigh.position.set(0, 0.06, 0.24);
+      thigh.position.set(0, 0.045, 0.21);
       thigh.castShadow = true;
       thigh.receiveShadow = true;
       legGroup.add(thigh);
 
-      // Knee bend at front edge of sofa cushion
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(legRadius * 0.96, 12, 12), pantsMat);
-      knee.position.set(0, 0.055, 0.49);
+      // Soft knee tucked right under the blanket edge
+      const knee = new THREE.Mesh(new THREE.SphereGeometry(legRadius * 0.92, 12, 12), pantsMat);
+      knee.position.set(0, 0.038, 0.39);
       knee.castShadow = true;
       legGroup.add(knee);
 
-      // Lower leg / shin descending in front of the couch (from y = +0.04 down to ankle y = -0.52 in person local, i.e. world y = 0.10)
-      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(shinRadius, 0.42, 6, 12), pantsMat);
-      shin.position.set(0, -0.21, 0.53);
-      shin.rotation.x = -0.08;
+      // Natural relaxed shin hanging slightly angled down to the floor
+      const shin = new THREE.Mesh(new THREE.CapsuleGeometry(shinRadius, 0.4, 6, 12), pantsMat);
+      shin.position.set(0, -0.21, 0.47);
+      shin.rotation.x = -0.14;
       shin.castShadow = true;
       shin.receiveShadow = true;
       legGroup.add(shin);
 
-      // Cozy cream wool sock ankle peeking into slipper
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(shinRadius * 0.85, shinRadius * 0.82, 0.1, 12), sockMat);
-      sock.position.set(0, -0.49, 0.55);
+      // Cream wool sock & cozy slipper planted flat on the floor
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(shinRadius * 0.85, shinRadius * 0.82, 0.09, 12), sockMat);
+      sock.position.set(0, -0.49, 0.52);
       sock.castShadow = true;
       legGroup.add(sock);
 
-      // Warm shearling slipper planted firmly on the oak floor (person y = 0.62 -> -0.57 = world y 0.05)
-      const slipper = new THREE.Mesh(new RoundedBoxGeometry(0.115 * legScale, 0.085, 0.19, 4, 0.035), slipperMat);
-      slipper.position.set(0, -0.575, 0.59);
+      const slipper = new THREE.Mesh(new RoundedBoxGeometry(0.108 * legScale, 0.08, 0.18, 4, 0.035), slipperMat);
+      slipper.position.set(0, -0.575, 0.56);
       slipper.castShadow = true;
       slipper.receiveShadow = true;
       legGroup.add(slipper);
 
-      person.add(legGroup);
+      legRoot.add(legGroup);
     }
 
-    // Neck + Head with clear smiling eyes & lifted hairstyle
+    // Neck + Head
     const headPivot = new THREE.Group();
     headPivot.position.set(0, shoulderY + 0.045, 0.02);
     headPivot.scale.setScalar(headScale);
@@ -283,12 +296,12 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
     upperBody.add(headPivot);
 
-    // Sipping Arm + Steaming Hot Beverage Mug held comfortably above the blanket
-    const armSide = xPos < 0 ? -0.06 : 0.06;
+    // Sipping Arm + Steaming Hot Beverage Mug emerging neatly in front of chest
+    const armSide = xPos < 0 ? -0.05 : 0.05;
     const sipArmPivot = new THREE.Group();
     sipArmPivot.position.set(armSide, shoulderY - 0.1, 0.06);
 
-    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.17, 6, 12), sweaterMat);
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.17, 6, 12), sweaterMat);
     upperArm.position.set(0, -0.04, 0.1);
     upperArm.rotation.x = 0.96;
     upperArm.castShadow = true;
@@ -352,15 +365,16 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     });
   }
 
-  // Guy (left): taller with broader shoulders & legs
+  // Guy (left): taller, cuddling fondly toward his partner
   buildPerson({
-    xPos: -0.24,
+    xPos: -0.2,
     leanZ: -0.06,
-    turnY: 0.15,
+    turnY: 0.14,
+    legAngleY: 0.08,
     torsoScaleY: 1.32,
-    shoulderWidth: 0.44,
+    shoulderWidth: 0.42,
     headScale: 1.05,
-    legScale: 1.04,
+    legScale: 1.0,
     skinMat: skinMatA,
     sweaterMat: sweaterAMat,
     pantsMat: pantsGuyMat,
@@ -370,15 +384,16 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset: 0.4
   });
 
-  // Partner (right): petite, cuddling warmly against his shoulder
+  // Partner (right): petite, leaning cozily into his shoulder with legs angled gently inward
   buildPerson({
-    xPos: 0.24,
+    xPos: 0.2,
     leanZ: 0.12,
-    turnY: -0.17,
+    turnY: -0.16,
+    legAngleY: -0.14,
     torsoScaleY: 0.9,
-    shoulderWidth: 0.37,
+    shoulderWidth: 0.36,
     headScale: 0.95,
-    legScale: 0.94,
+    legScale: 0.92,
     skinMat: skinMatB,
     sweaterMat: sweaterBMat,
     pantsMat: pantsGirlMat,
@@ -388,12 +403,11 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     sipOffset: 3.4
   });
 
-  // SEAMLESS 360° SHARED BLANKET wrapping around their backs, shoulders, and draped over their knees
-  // (ending partway down their shins so both partners' lower legs, socks & slippers visibly stick out!)
+  // SNUG OVER-THE-BACK & OVER-THE-SHOULDER DRAPED BLANKET (hugging bodies tightly, zero floating hoop)
   const sharedBlanketMat = new THREE.MeshStandardMaterial({
     map: knitBlanketTex.map,
     bumpMap: knitBlanketTex.bumpMap,
-    bumpScale: 0.028,
+    bumpScale: 0.026,
     roughness: 0.92,
     side: THREE.DoubleSide
   });
@@ -402,24 +416,27 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     roughness: 0.88
   });
 
-  const cuddleBlanket = new THREE.Mesh(createCuddleBlanketGeometry(), sharedBlanketMat);
+  const cuddleBlanket = new THREE.Mesh(createFittedOverShoulderBlanket(), sharedBlanketMat);
   cuddleBlanket.castShadow = true;
   cuddleBlanket.receiveShadow = true;
   couchAnchor.add(cuddleBlanket);
 
-  // Tartan collar trim tracing the exact top rim of the seamless 360° blanket
-  const collarPoints = [];
-  for (let i = 0; i < 40; i++) {
-    const pt = evalBlanketPoint(i / 40, 0);
-    collarPoints.push(new THREE.Vector3(pt.x, pt.y, pt.z));
-  }
-  const collarCurve = new THREE.CatmullRomCurve3(collarPoints, true);
-  const collarMesh = new THREE.Mesh(new THREE.TubeGeometry(collarCurve, 64, 0.044, 10, true), blanketTrimMat);
-  collarMesh.castShadow = true;
-  couchAnchor.add(collarMesh);
+  // Tartan soft shawl trim resting directly on top of their shoulders along the blanket edge
+  const shawlRimCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.34, 0.95, 0.08),
+    new THREE.Vector3(-0.44, 1.15, -0.02),
+    new THREE.Vector3(-0.22, 1.26, -0.09),
+    new THREE.Vector3(0.0, 1.21, -0.1),
+    new THREE.Vector3(0.22, 1.17, -0.09),
+    new THREE.Vector3(0.42, 1.07, -0.02),
+    new THREE.Vector3(0.32, 0.92, 0.08)
+  ]);
+  const shawlRim = new THREE.Mesh(new THREE.TubeGeometry(shawlRimCurve, 36, 0.032, 8, false), blanketTrimMat);
+  shawlRim.castShadow = true;
+  couchAnchor.add(shawlRim);
 
   // ---------------------------------------------------------------------------
-  // 2. ADORABLE 3D CAT BUILDER + LAP CAT + 6 MORE CATS ALL AROUND THE ROOM
+  // 2. ADORABLE 3D CAT BUILDER + LAP CAT + CABIN CATS + DELIVERY & RETURN
   // ---------------------------------------------------------------------------
   function buildCat3D({
     coatColor = '#d98842',
@@ -575,11 +592,11 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     return cat;
   }
 
-  // Cat #1: Ginger Marmalade Lap Cat resting cozily on top of the blanket-covered lap!
-  const lapCat = buildCat3D({ coatColor: '#d9843b', bellyColor: '#faebd5', pose: 'curled', scale: 0.88, phase: 0.2 });
-  lapCat.position.set(0, 0.8, 0.31);
-  lapCat.rotation.x = 0.28;
-  lapCat.rotation.y = 0.2;
+  // Cat #1: Ginger Marmalade Lap Cat resting cozily on top of the blanket-draped lap!
+  const lapCat = buildCat3D({ coatColor: '#d9843b', bellyColor: '#faebd5', pose: 'curled', scale: 0.86, phase: 0.2 });
+  lapCat.position.set(0, 0.78, 0.34);
+  lapCat.rotation.x = 0.24;
+  lapCat.rotation.y = 0.15;
   couchAnchor.add(lapCat);
 
   // Cat #2: Soft Grey Tabby loafing atop the left couch backrest
@@ -590,7 +607,7 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
   charGroup.add(couchAnchor);
 
-  // Cat #3: Sleek Black Cat perched on the left cabin window sill (delivers the 7th gift!)
+  // Cat #3: Sleek Black Cat perched on the left cabin window sill (delivers & returns Gift 7)
   const windowCat = buildCat3D({
     coatColor: '#16161b',
     bellyColor: '#25252e',
@@ -599,7 +616,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     scale: 0.96,
     phase: 2.3
   });
-  // Bright expressive golden-green eyes on the black cat
   windowCat.traverse((obj) => {
     if (obj.isMesh && obj.material?.color?.getHexString?.() === '1b2b18') {
       obj.material = new THREE.MeshStandardMaterial({
@@ -613,7 +629,6 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   windowCat.position.set(-2.72, 1.47, -4.08);
   windowCat.rotation.y = Math.PI - 0.3;
 
-  // Mount point on the black cat's back for carrying the 7th gift box
   const carryMount = new THREE.Group();
   carryMount.position.set(0, 0.24, -0.17);
   carryMount.rotation.x = -0.12;
@@ -648,6 +663,158 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
   rugCat.position.set(-1.92, 0.02, 0.42);
   rugCat.rotation.y = -0.45;
   charGroup.add(rugCat);
+
+  // Black Cat Delivery & Return State Machine
+  let deliveryState = null;
+
+  function moveCatAlong(from, to, t, trotAmp = 0.045) {
+    windowCat.position.lerpVectors(from, to, t);
+    windowCat.position.y += Math.abs(Math.sin(t * Math.PI * 6)) * trotAmp;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      windowCat.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  function startBlackCatDelivery(giftGroup, giftWorldPos, onArrived) {
+    if (deliveryState && deliveryState.phase !== 'at-window') return;
+    deliveryState = {
+      phase: 'hop-down',
+      elapsed: 0,
+      giftGroup,
+      giftPos: giftWorldPos.clone().setY(0.02),
+      onArrived,
+      arrivedFired: false,
+      pStart: new THREE.Vector3(-2.72, 1.47, -4.08),
+      pLand: new THREE.Vector3(-2.32, 0.02, -3.52),
+      pMid1: new THREE.Vector3(-1.62, 0.02, -2.05),
+      pMid2: new THREE.Vector3(-1.18, 0.02, -0.95),
+      pFront: new THREE.Vector3(0, 0.02, 2.35)
+    };
+  }
+
+  function returnBlackCatToWindow(onDropGift, onBackAtWindow) {
+    if (!deliveryState) return;
+    deliveryState.phase = 'return-to-gift';
+    deliveryState.elapsed = 0;
+    deliveryState.onDropGift = onDropGift;
+    deliveryState.onBackAtWindow = onBackAtWindow;
+    deliveryState.droppedFired = false;
+    deliveryState.returnedFired = false;
+  }
+
+  updaters.push((elapsed, delta = 0.016) => {
+    if (!deliveryState) return;
+    const d = deliveryState;
+    d.elapsed += delta;
+
+    if (d.phase === 'hop-down') {
+      const t = Math.min(1, d.elapsed / 0.65);
+      windowCat.position.lerpVectors(d.pStart, d.pLand, t);
+      windowCat.position.y += Math.sin(t * Math.PI) * 0.42;
+      windowCat.rotation.y = THREE.MathUtils.lerp(Math.PI - 0.3, 0.55, t);
+      if (t >= 1) {
+        d.phase = 'to-mid1';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-mid1') {
+      const t = Math.min(1, d.elapsed / 0.75);
+      moveCatAlong(d.pLand, d.pMid1, t);
+      if (t >= 1) {
+        d.phase = 'to-mid2';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-mid2') {
+      const t = Math.min(1, d.elapsed / 0.6);
+      moveCatAlong(d.pMid1, d.pMid2, t);
+      if (t >= 1) {
+        d.phase = 'to-gift';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-gift') {
+      const t = Math.min(1, d.elapsed / 0.65);
+      moveCatAlong(d.pMid2, d.giftPos, t);
+      if (t >= 1) {
+        d.phase = 'pickup';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'pickup') {
+      const t = Math.min(1, d.elapsed / 0.38);
+      windowCat.position.y = 0.02 + Math.sin(t * Math.PI) * 0.08;
+      if (t >= 1) {
+        if (d.giftGroup) {
+          carryMount.add(d.giftGroup);
+          d.giftGroup.position.set(0, 0, 0);
+          d.giftGroup.rotation.set(0, 0, 0);
+          d.giftGroup.scale.setScalar(0.68);
+        }
+        d.phase = 'to-front';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-front') {
+      const t = Math.min(1, d.elapsed / 1.55);
+      moveCatAlong(d.giftPos, d.pFront, t, 0.055);
+      if (t >= 1) {
+        d.phase = 'arrived';
+        d.elapsed = 0;
+        windowCat.position.copy(d.pFront);
+        windowCat.rotation.y = 0;
+        if (!d.arrivedFired) {
+          d.arrivedFired = true;
+          d.onArrived?.();
+        }
+      }
+    } else if (d.phase === 'arrived') {
+      windowCat.rotation.y = Math.sin(elapsed * 1.1) * 0.08;
+    } else if (d.phase === 'return-to-gift') {
+      const t = Math.min(1, d.elapsed / 1.35);
+      moveCatAlong(d.pFront, d.giftPos, t, 0.05);
+      if (t >= 1) {
+        if (!d.droppedFired) {
+          d.droppedFired = true;
+          d.onDropGift?.();
+        }
+        d.phase = 'return-mid2';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'return-mid2') {
+      const t = Math.min(1, d.elapsed / 0.6);
+      moveCatAlong(d.giftPos, d.pMid2, t);
+      if (t >= 1) {
+        d.phase = 'return-mid1';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'return-mid1') {
+      const t = Math.min(1, d.elapsed / 0.6);
+      moveCatAlong(d.pMid2, d.pMid1, t);
+      if (t >= 1) {
+        d.phase = 'return-land';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'return-land') {
+      const t = Math.min(1, d.elapsed / 0.7);
+      moveCatAlong(d.pMid1, d.pLand, t);
+      if (t >= 1) {
+        d.phase = 'hop-up';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'hop-up') {
+      const t = Math.min(1, d.elapsed / 0.65);
+      windowCat.position.lerpVectors(d.pLand, d.pStart, t);
+      windowCat.position.y += Math.sin(t * Math.PI) * 0.45;
+      windowCat.rotation.y = THREE.MathUtils.lerp(windowCat.rotation.y, Math.PI - 0.3, t);
+      if (t >= 1) {
+        windowCat.position.copy(d.pStart);
+        windowCat.rotation.y = Math.PI - 0.3;
+        d.phase = 'at-window';
+        if (!d.returnedFired) {
+          d.returnedFired = true;
+          d.onBackAtWindow?.();
+        }
+      }
+    }
+  });
 
   // ---------------------------------------------------------------------------
   // 3. SLEEPING GOLDEN RETRIEVER DOG ON A COZY MAT (OPPOSITE SIDE OF ROOM)
@@ -768,108 +935,12 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     dogTail.rotation.y = Math.sin(elapsed * 0.9) * 0.06;
   });
 
-  // Black Cat Delivery State Machine (hops from window -> picks up Gift #7 -> carries to front screen)
-  let deliveryState = null;
-
-  function moveCatAlong(from, to, t, trotAmp = 0.045) {
-    windowCat.position.lerpVectors(from, to, t);
-    windowCat.position.y += Math.abs(Math.sin(t * Math.PI * 6)) * trotAmp;
-    const dx = to.x - from.x;
-    const dz = to.z - from.z;
-    if (Math.hypot(dx, dz) > 0.01) {
-      windowCat.rotation.y = Math.atan2(dx, dz);
-    }
-  }
-
-  function startBlackCatDelivery(giftGroup, giftWorldPos, onArrived) {
-    if (deliveryState) return;
-    deliveryState = {
-      phase: 'hop-down',
-      elapsed: 0,
-      giftGroup,
-      giftPos: giftWorldPos.clone().setY(0.02),
-      onArrived,
-      arrivedFired: false,
-      pStart: new THREE.Vector3(-2.72, 1.47, -4.08),
-      pLand: new THREE.Vector3(-2.32, 0.02, -3.52),
-      pMid1: new THREE.Vector3(-1.62, 0.02, -2.05),
-      pMid2: new THREE.Vector3(-1.18, 0.02, -0.95),
-      pFront: new THREE.Vector3(0, 0.02, 2.35)
-    };
-  }
-
-  updaters.push((elapsed, delta = 0.016) => {
-    if (!deliveryState) return;
-    const d = deliveryState;
-    d.elapsed += delta;
-
-    if (d.phase === 'hop-down') {
-      const t = Math.min(1, d.elapsed / 0.65);
-      windowCat.position.lerpVectors(d.pStart, d.pLand, t);
-      windowCat.position.y += Math.sin(t * Math.PI) * 0.42;
-      windowCat.rotation.y = THREE.MathUtils.lerp(Math.PI - 0.3, 0.55, t);
-      if (t >= 1) {
-        d.phase = 'to-mid1';
-        d.elapsed = 0;
-      }
-    } else if (d.phase === 'to-mid1') {
-      const t = Math.min(1, d.elapsed / 0.75);
-      moveCatAlong(d.pLand, d.pMid1, t);
-      if (t >= 1) {
-        d.phase = 'to-mid2';
-        d.elapsed = 0;
-      }
-    } else if (d.phase === 'to-mid2') {
-      const t = Math.min(1, d.elapsed / 0.6);
-      moveCatAlong(d.pMid1, d.pMid2, t);
-      if (t >= 1) {
-        d.phase = 'to-gift';
-        d.elapsed = 0;
-      }
-    } else if (d.phase === 'to-gift') {
-      const t = Math.min(1, d.elapsed / 0.65);
-      moveCatAlong(d.pMid2, d.giftPos, t);
-      if (t >= 1) {
-        d.phase = 'pickup';
-        d.elapsed = 0;
-      }
-    } else if (d.phase === 'pickup') {
-      const t = Math.min(1, d.elapsed / 0.38);
-      windowCat.position.y = 0.02 + Math.sin(t * Math.PI) * 0.08;
-      if (t >= 1) {
-        if (d.giftGroup) {
-          carryMount.add(d.giftGroup);
-          d.giftGroup.position.set(0, 0, 0);
-          d.giftGroup.rotation.set(0, 0, 0);
-          d.giftGroup.scale.setScalar(0.68);
-        }
-        d.phase = 'to-front';
-        d.elapsed = 0;
-      }
-    } else if (d.phase === 'to-front') {
-      const t = Math.min(1, d.elapsed / 1.55);
-      moveCatAlong(d.giftPos, d.pFront, t, 0.055);
-      if (t >= 1) {
-        d.phase = 'arrived';
-        d.elapsed = 0;
-        windowCat.position.copy(d.pFront);
-        windowCat.rotation.y = 0;
-        if (!d.arrivedFired) {
-          d.arrivedFired = true;
-          d.onArrived?.();
-        }
-      }
-    } else if (d.phase === 'arrived') {
-      // Gentle happy sit & tail wiggle facing the user
-      windowCat.rotation.y = Math.sin(elapsed * 1.1) * 0.08;
-    }
-  });
-
   scene.add(charGroup);
 
   return {
     charGroup,
     startBlackCatDelivery,
+    returnBlackCatToWindow,
     getBlackCatGiftWorldPos() {
       const v = new THREE.Vector3();
       carryMount.getWorldPosition(v);

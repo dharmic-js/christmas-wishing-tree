@@ -114,7 +114,7 @@ export const GIFTS = [
     giftTitle: 'For Arathi Vinod',
     giftSubtitle: 'Gift VII · From Your Own Black Cat',
     message:
-      "Dear Arathi Vinod,\nIt's our first christmas together and we are not together but I'll always be with you regardless of where I am. One day all this distance will go and we'll be able to be together, we'll make that happen dw and whatever problems come our way lets promise we wont give up on each other. I think for this Christmas I've got the best present in the world and that's you and I'd do anything to never see that smile fade off from your beautiful face. So to our first christmas together.. cheers baby. Love you lottsss and hope I can give you everything I want this year, next year and for years to come. Muaahhh and Merry Chrstmas baby.\nLoving Regards,\nYour own black cat",
+      "Dear Arathi Vinod,\nIt's our first christmas together and we are not together but I'll always be with you regardless of where I am. One day all this distance will go and we'll be able to be together, we'll make that happen dw and whatever problems come our way lets promise we wont give up on each other. I think for this Christmas I've got the best present in the world and that's you and I'd do anything to never see that smile fade off from your beautiful face. So to our first christmas together.. cheers baby. Love you lottsss and hope I can give you everything you want this year, next year and for years to come. Muaahhh and Merry Chrstmas baby.\nLoving Regards,\nYour own black cat",
     dedication: ''
   }
 ];

@@ -102,6 +102,16 @@ export function buildGiftsUnderTree3D(scene, gifts) {
       const entry = giftEntries.get(giftId);
       return entry ? entry.group : null;
     },
+    returnGiftToTree(giftId) {
+      const idx = gifts.findIndex((g) => g.id === giftId);
+      const entry = giftEntries.get(giftId);
+      if (idx === -1 || !entry) return;
+      const place = GIFT_3D_PLACEMENTS[idx % GIFT_3D_PLACEMENTS.length];
+      giftsGroup.add(entry.group);
+      entry.group.position.set(place.x, 0, place.z);
+      entry.group.rotation.set(0, place.rotY, 0);
+      entry.group.scale.setScalar(1);
+    },
     setOpened(giftId, isOpened) {
       const entry = giftEntries.get(giftId);
       if (entry) entry.isOpened = isOpened;
@@ -273,11 +283,11 @@ function createSingleWrappedGift3D(gift, { w, h, d }) {
 export function build3DGiftTreasure(gift) {
   const g = new THREE.Group();
   const goldMat = new THREE.MeshStandardMaterial({
-    color: '#f3cb72',
-    metalness: 0.85,
-    roughness: 0.2,
-    emissive: '#ffb840',
-    emissiveIntensity: 0.16
+    color: '#e5b95e',
+    metalness: 0.48,
+    roughness: 0.38,
+    emissive: '#785016',
+    emissiveIntensity: 0.12
   });
 
   switch (gift.giftType) {
@@ -302,17 +312,6 @@ export function build3DGiftTreasure(gift) {
       geo.center();
       const star = new THREE.Mesh(geo, goldMat);
       g.add(star);
-
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: createGlowSpriteTexture('#fff9dc', 'rgba(255, 198, 82, 0.55)'),
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      halo.scale.set(0.85, 0.85, 1);
-      g.add(halo);
       break;
     }
 
@@ -433,16 +432,13 @@ export function build3DGiftTreasure(gift) {
     }
 
     case 'snow-maiden': {
-      // Sculpted Crystalline Snow-Heart & Frost Crown
-      const iceMat = new THREE.MeshPhysicalMaterial({
-        color: '#bde6ff',
-        emissive: '#3b82b6',
-        emissiveIntensity: 0.2,
-        roughness: 0.1,
-        metalness: 0.1,
-        clearcoat: 1.0,
-        transparent: true,
-        opacity: 0.9
+      // Sculpted Satin Crystal Snow-Heart (no glare blowout)
+      const iceMat = new THREE.MeshStandardMaterial({
+        color: '#a8dcfa',
+        emissive: '#225884',
+        emissiveIntensity: 0.22,
+        roughness: 0.36,
+        metalness: 0.12
       });
       const heartShape = new THREE.Shape();
       heartShape.moveTo(0, -0.2);
@@ -461,8 +457,10 @@ export function build3DGiftTreasure(gift) {
       const iceHeart = new THREE.Mesh(heartGeo, iceMat);
       g.add(iceHeart);
 
-      // Warm golden glowing core inside the heart of snow
-      const warmCore = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 16), new THREE.MeshBasicMaterial({ color: '#ffdf88' }));
+      const warmCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 16, 16),
+        new THREE.MeshStandardMaterial({ color: '#ffd470', emissive: '#e89d2e', emissiveIntensity: 0.45, roughness: 0.4 })
+      );
       warmCore.position.z = 0.03;
       g.add(warmCore);
       break;
@@ -494,13 +492,13 @@ export function build3DGiftTreasure(gift) {
 
     case 'black-heart':
     default: {
-      // Glossy Obsidian 3D Black Heart (🖤) with luminous golden rim halo
-      const obsidianMat = new THREE.MeshPhysicalMaterial({
-        color: '#111117',
-        roughness: 0.08,
-        metalness: 0.25,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.06
+      // Matte-Satin Obsidian 3D Black Heart (🖤) with subtle warm rim, zero harsh glare
+      const obsidianMat = new THREE.MeshStandardMaterial({
+        color: '#14141b',
+        roughness: 0.42,
+        metalness: 0.18,
+        emissive: '#1e1a26',
+        emissiveIntensity: 0.15
       });
       const heartShape = new THREE.Shape();
       heartShape.moveTo(0, -0.22);
@@ -519,18 +517,6 @@ export function build3DGiftTreasure(gift) {
       heartGeo.center();
       const blackHeart = new THREE.Mesh(heartGeo, obsidianMat);
       g.add(blackHeart);
-
-      const glow = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: createGlowSpriteTexture('#fff4cf', 'rgba(248, 198, 92, 0.48)'),
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      glow.position.z = -0.06;
-      glow.scale.set(0.95, 0.95, 1);
-      g.add(glow);
       break;
     }
   }
