@@ -5,8 +5,14 @@
 :root {
   --gold-bright: #f8d88a;
   --gold-warm: #e4b663;
+  --gold-antique: #b58336;
   --ivory: #fbf6ec;
   --ivory-muted: rgba(251, 246, 236, 0.82);
+
+  --letter-bg-top: #fdf8ee;
+  --letter-bg-bottom: #f3e6ce;
+  --letter-ink: #241918;
+  --letter-ink-soft: #5f4c45;
 
   --font-display: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -69,7 +75,7 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  background: linear-gradient(180deg, rgba(14, 7, 4, 0.72) 0%, rgba(14, 7, 4, 0.28) 65%, transparent 100%);
+  background: linear-gradient(180deg, rgba(14, 7, 4, 0.74) 0%, rgba(14, 7, 4, 0.28) 65%, transparent 100%);
 }
 
 .hud-titles {
@@ -227,15 +233,126 @@ body {
   color: var(--ivory-muted);
 }
 
-/* ---------- Floating Bottom 3D Gift Inspection Ribbon ---------- */
+/* ---------- Black Cat Delivery Dialogue Box ---------- */
+
+.cat-dialogue-box {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(1rem, 3.5vh, 2.2rem);
+  transform: translateX(-50%) translateY(18px);
+  z-index: 32;
+  width: min(92vw, 440px);
+  opacity: 0;
+  transition: opacity 0.3s ease, transform 0.42s var(--ease-spring);
+}
+
+.cat-dialogue-box[hidden] {
+  display: none;
+}
+
+.cat-dialogue-box.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.cat-dialogue-card {
+  padding: 1.15rem 1.35rem 1.1rem;
+  border-radius: 20px;
+  background: rgba(20, 12, 9, 0.9);
+  border: 1.5px solid rgba(248, 216, 138, 0.56);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.72),
+    0 0 28px rgba(248, 216, 138, 0.14);
+  text-align: center;
+}
+
+.cat-dialogue-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(248, 216, 138, 0.12);
+  border: 1px solid rgba(248, 216, 138, 0.28);
+  margin-bottom: 0.6rem;
+}
+
+.cat-avatar {
+  font-size: 1.05rem;
+}
+
+.cat-speaker {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.cat-dialogue-text {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  line-height: 1.42;
+  color: var(--ivory);
+}
+
+.cat-dialogue-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-top: 0.95rem;
+}
+
+.cat-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.35rem;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 216, 138, 0.75);
+  background: linear-gradient(135deg, #f3cb74 0%, #d49b3e 100%);
+  color: #1f140d;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(243, 203, 116, 0.28);
+  transition: transform 0.2s var(--ease-spring), filter 0.2s ease;
+}
+
+.cat-open-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  filter: brightness(1.06);
+}
+
+.cat-later-btn {
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 246, 236, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ivory-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.cat-later-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- Keepsake Letter Card Reveal ---------- */
 
 .gift-reveal-dock {
   position: fixed;
   left: 50%;
   bottom: clamp(0.85rem, 2.5vh, 1.5rem);
   transform: translateX(-50%) translateY(20px);
-  z-index: 30;
-  width: min(94vw, 560px);
+  z-index: 35;
+  width: min(93vw, 570px);
   pointer-events: none;
   opacity: 0;
   transition:
@@ -252,31 +369,38 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
-.reveal-card {
+.letter-card {
   position: relative;
   pointer-events: auto;
-  padding: 1.15rem 1.45rem 1rem;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 1.45rem 1.75rem 1.15rem;
   border-radius: 20px;
-  background: rgba(24, 13, 8, 0.84);
-  border: 1px solid rgba(248, 216, 138, 0.38);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(168deg, var(--letter-bg-top) 0%, var(--letter-bg-bottom) 100%);
+  color: var(--letter-ink);
+  border: 1px solid rgba(181, 131, 54, 0.5);
   box-shadow:
-    0 22px 60px rgba(0, 0, 0, 0.68),
-    inset 0 0 0 1px rgba(255, 232, 178, 0.08);
+    0 28px 72px rgba(0, 0, 0, 0.74),
+    inset 0 0 0 7px rgba(181, 131, 54, 0.08),
+    inset 0 0 0 8px rgba(181, 131, 54, 0.22);
   text-align: center;
 }
 
+.letter-card.is-black-cat-letter {
+  max-height: 66dvh;
+}
+
 .reveal-close-btn {
-  position: absolute;
-  top: 11px;
-  right: 11px;
+  position: sticky;
+  top: 0;
+  float: right;
+  margin-left: 0.5rem;
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  border: 1px solid rgba(248, 216, 138, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ivory);
+  border: 1px solid rgba(95, 76, 69, 0.25);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--letter-ink-soft);
   font-size: 0.85rem;
   cursor: pointer;
   display: grid;
@@ -285,13 +409,36 @@ body {
 }
 
 .reveal-close-btn:hover {
-  background: rgba(248, 216, 138, 0.22);
+  background: rgba(181, 131, 54, 0.18);
+  color: var(--letter-ink);
   transform: rotate(90deg);
 }
 
 .reveal-close-btn:focus-visible {
-  outline: 2px solid var(--gold-bright);
+  outline: 2px solid var(--gold-antique);
   outline-offset: 2px;
+}
+
+.letter-symbol-badge {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 0.55rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 38%, #28160f 0%, #110906 82%);
+  border: 1.5px solid rgba(181, 131, 54, 0.65);
+  box-shadow:
+    0 8px 20px rgba(24, 13, 8, 0.24),
+    0 0 0 4px rgba(248, 216, 138, 0.22);
+  display: grid;
+  place-items: center;
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.letter-card.is-black-cat-letter .letter-symbol-badge {
+  background: radial-gradient(circle at 45% 38%, #fff6e0 0%, #eed7ad 85%);
+  border-color: #241918;
+  font-size: 1.75rem;
 }
 
 .reveal-category {
@@ -300,31 +447,54 @@ body {
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--gold-warm);
+  color: var(--gold-antique);
 }
 
 .reveal-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.38rem, 2.8vw, 1.78rem);
-  font-weight: 600;
-  line-height: 1.12;
-  color: var(--ivory);
+  font-size: clamp(1.38rem, 2.6vw, 1.76rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: #1f3328;
+}
+
+.letter-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.65rem auto 0.85rem;
+  width: 64%;
+}
+
+.letter-divider span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(181, 131, 54, 0.52), transparent);
+}
+
+.letter-divider i {
+  font-style: normal;
+  font-size: 0.82rem;
+  color: var(--gold-antique);
 }
 
 .reveal-message {
-  margin: 0.55rem 0 0;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(1.06rem, 1.9vw, 1.22rem);
-  line-height: 1.42;
-  color: rgba(251, 246, 236, 0.9);
+  font-size: clamp(1.12rem, 2vw, 1.28rem);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--letter-ink);
+  white-space: pre-line;
 }
 
-.reveal-signature {
-  margin: 0.45rem 0 0;
-  font-family: var(--font-script);
-  font-size: 1.28rem;
-  color: var(--gold-bright);
+.letter-card.is-black-cat-letter .reveal-message {
+  text-align: left;
+  font-size: clamp(1.06rem, 1.8vw, 1.2rem);
+  line-height: 1.55;
+  padding: 0 0.25rem;
 }
 
 .reveal-nav {
@@ -332,37 +502,38 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
-  margin-top: 0.85rem;
-  padding-top: 0.7rem;
-  border-top: 1px solid rgba(248, 216, 138, 0.18);
+  margin-top: 1.1rem;
+  padding-top: 0.78rem;
+  border-top: 1px solid rgba(181, 131, 54, 0.24);
 }
 
 .nav-pill {
   font-family: var(--font-sans);
   font-size: 0.75rem;
   font-weight: 600;
-  padding: 0.4rem 0.85rem;
+  padding: 0.42rem 0.9rem;
   border-radius: 999px;
-  border: 1px solid rgba(248, 216, 138, 0.34);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--ivory);
+  border: 1px solid rgba(181, 131, 54, 0.36);
+  background: rgba(255, 255, 255, 0.65);
+  color: #3a2b25;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
 .nav-pill:hover {
-  background: rgba(248, 216, 138, 0.22);
+  background: rgba(228, 182, 99, 0.24);
   transform: translateY(-1px);
 }
 
 .nav-pill:focus-visible {
-  outline: 2px solid var(--gold-bright);
+  outline: 2px solid var(--gold-antique);
   outline-offset: 2px;
 }
 
 .reveal-index {
   font-size: 0.75rem;
-  color: var(--ivory-muted);
+  font-weight: 500;
+  color: var(--letter-ink-soft);
 }
 
 @media (max-width: 760px) {

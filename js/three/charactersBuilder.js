@@ -590,10 +590,35 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
 
   charGroup.add(couchAnchor);
 
-  // Cat #3: Tuxedo Cat perched on the left cabin window sill watching snowfall
-  const windowCat = buildCat3D({ coatColor: '#222429', bellyColor: '#f5f6f8', pose: 'sitting', scale: 0.92, phase: 2.3 });
+  // Cat #3: Sleek Black Cat perched on the left cabin window sill (delivers the 7th gift!)
+  const windowCat = buildCat3D({
+    coatColor: '#16161b',
+    bellyColor: '#25252e',
+    earInner: '#6b4952',
+    pose: 'sitting',
+    scale: 0.96,
+    phase: 2.3
+  });
+  // Bright expressive golden-green eyes on the black cat
+  windowCat.traverse((obj) => {
+    if (obj.isMesh && obj.material?.color?.getHexString?.() === '1b2b18') {
+      obj.material = new THREE.MeshStandardMaterial({
+        color: '#b8e468',
+        emissive: '#6a9630',
+        emissiveIntensity: 0.35,
+        roughness: 0.15
+      });
+    }
+  });
   windowCat.position.set(-2.72, 1.47, -4.08);
   windowCat.rotation.y = Math.PI - 0.3;
+
+  // Mount point on the black cat's back for carrying the 7th gift box
+  const carryMount = new THREE.Group();
+  carryMount.position.set(0, 0.24, -0.17);
+  carryMount.rotation.x = -0.12;
+  windowCat.add(carryMount);
+
   charGroup.add(windowCat);
 
   // Cat #4: Curious Calico sitting on the front-left rug gazing at the wrapped presents
@@ -743,12 +768,116 @@ export function buildCabinCharacters3D(scene, { sofaOrigin, sofaRotY, fireplaceO
     dogTail.rotation.y = Math.sin(elapsed * 0.9) * 0.06;
   });
 
+  // Black Cat Delivery State Machine (hops from window -> picks up Gift #7 -> carries to front screen)
+  let deliveryState = null;
+
+  function moveCatAlong(from, to, t, trotAmp = 0.045) {
+    windowCat.position.lerpVectors(from, to, t);
+    windowCat.position.y += Math.abs(Math.sin(t * Math.PI * 6)) * trotAmp;
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      windowCat.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  function startBlackCatDelivery(giftGroup, giftWorldPos, onArrived) {
+    if (deliveryState) return;
+    deliveryState = {
+      phase: 'hop-down',
+      elapsed: 0,
+      giftGroup,
+      giftPos: giftWorldPos.clone().setY(0.02),
+      onArrived,
+      arrivedFired: false,
+      pStart: new THREE.Vector3(-2.72, 1.47, -4.08),
+      pLand: new THREE.Vector3(-2.32, 0.02, -3.52),
+      pMid1: new THREE.Vector3(-1.62, 0.02, -2.05),
+      pMid2: new THREE.Vector3(-1.18, 0.02, -0.95),
+      pFront: new THREE.Vector3(0, 0.02, 2.35)
+    };
+  }
+
+  updaters.push((elapsed, delta = 0.016) => {
+    if (!deliveryState) return;
+    const d = deliveryState;
+    d.elapsed += delta;
+
+    if (d.phase === 'hop-down') {
+      const t = Math.min(1, d.elapsed / 0.65);
+      windowCat.position.lerpVectors(d.pStart, d.pLand, t);
+      windowCat.position.y += Math.sin(t * Math.PI) * 0.42;
+      windowCat.rotation.y = THREE.MathUtils.lerp(Math.PI - 0.3, 0.55, t);
+      if (t >= 1) {
+        d.phase = 'to-mid1';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-mid1') {
+      const t = Math.min(1, d.elapsed / 0.75);
+      moveCatAlong(d.pLand, d.pMid1, t);
+      if (t >= 1) {
+        d.phase = 'to-mid2';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-mid2') {
+      const t = Math.min(1, d.elapsed / 0.6);
+      moveCatAlong(d.pMid1, d.pMid2, t);
+      if (t >= 1) {
+        d.phase = 'to-gift';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-gift') {
+      const t = Math.min(1, d.elapsed / 0.65);
+      moveCatAlong(d.pMid2, d.giftPos, t);
+      if (t >= 1) {
+        d.phase = 'pickup';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'pickup') {
+      const t = Math.min(1, d.elapsed / 0.38);
+      windowCat.position.y = 0.02 + Math.sin(t * Math.PI) * 0.08;
+      if (t >= 1) {
+        if (d.giftGroup) {
+          carryMount.add(d.giftGroup);
+          d.giftGroup.position.set(0, 0, 0);
+          d.giftGroup.rotation.set(0, 0, 0);
+          d.giftGroup.scale.setScalar(0.68);
+        }
+        d.phase = 'to-front';
+        d.elapsed = 0;
+      }
+    } else if (d.phase === 'to-front') {
+      const t = Math.min(1, d.elapsed / 1.55);
+      moveCatAlong(d.giftPos, d.pFront, t, 0.055);
+      if (t >= 1) {
+        d.phase = 'arrived';
+        d.elapsed = 0;
+        windowCat.position.copy(d.pFront);
+        windowCat.rotation.y = 0;
+        if (!d.arrivedFired) {
+          d.arrivedFired = true;
+          d.onArrived?.();
+        }
+      }
+    } else if (d.phase === 'arrived') {
+      // Gentle happy sit & tail wiggle facing the user
+      windowCat.rotation.y = Math.sin(elapsed * 1.1) * 0.08;
+    }
+  });
+
   scene.add(charGroup);
 
   return {
     charGroup,
-    update(elapsed) {
-      for (const fn of updaters) fn(elapsed);
+    startBlackCatDelivery,
+    getBlackCatGiftWorldPos() {
+      const v = new THREE.Vector3();
+      carryMount.getWorldPosition(v);
+      v.y += 0.2;
+      return v;
+    },
+    update(elapsed, delta) {
+      for (const fn of updaters) fn(elapsed, delta);
     }
   };
 }

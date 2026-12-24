@@ -7,7 +7,8 @@ import { build3DGiftTreasure, buildGiftsUnderTree3D } from './three/giftsBuilder
 import { buildCabinCharacters3D } from './three/charactersBuilder.js';
 import { createJingleBellsBGM } from './utils/jingleBellsBgm.js';
 
-const STORAGE_KEY = 'starlightCabin3D.openedGifts.v1';
+const STORAGE_KEY = 'starlightCabin7Letters.openedGifts.v1';
+const SPECIAL_GIFT_ID = 'gift-black-cat';
 
 function loadOpenedSet() {
   try {
@@ -43,12 +44,17 @@ function init() {
   const tooltipName = document.getElementById('tooltipName');
   const tooltipHint = document.getElementById('tooltipHint');
 
+  const catDialogueBox = document.getElementById('catDialogueBox');
+  const catOpenGiftBtn = document.getElementById('catOpenGiftBtn');
+  const catDismissBtn = document.getElementById('catDismissBtn');
+
   const revealDock = document.getElementById('giftRevealDock');
+  const letterCard = document.getElementById('letterCard');
   const revealCloseBtn = document.getElementById('revealCloseBtn');
+  const revealSymbolBadge = document.getElementById('revealSymbolBadge');
   const revealCategory = document.getElementById('revealCategory');
   const revealTitle = document.getElementById('revealTitle');
   const revealMessage = document.getElementById('revealMessage');
-  const revealSignature = document.getElementById('revealSignature');
   const revealIndexBadge = document.getElementById('revealIndexBadge');
   const prevGiftBtn = document.getElementById('prevGiftBtn');
   const nextGiftBtn = document.getElementById('nextGiftBtn');
@@ -76,7 +82,6 @@ function init() {
     }
   }
 
-  // Try starting immediately on load; if browser blocks unmuted autoplay before gesture, unlock on earliest interaction
   bgm.tryStart().then(syncBgmButton);
 
   const unlockAudioOnce = async () => {
@@ -127,12 +132,15 @@ function init() {
   let desiredTarget = DEFAULT_TARGET.clone();
   let hoverGiftId = null;
 
+  // Black Cat special delivery state (always begins at window sill on page load so delivery is replayable)
+  let catDeliveryState = 'waiting';
+
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(DEFAULT_TARGET);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
-  controls.minDistance = 2.6;
+  controls.minDistance = 2.4;
   controls.maxDistance = 8.4;
   controls.minPolarAngle = 0.72;
   controls.maxPolarAngle = 1.52;
@@ -144,14 +152,13 @@ function init() {
     camera.aspect = aspect;
     camera.fov = aspect < 0.85 ? 60 : aspect < 1.2 ? 52 : 46;
     DEFAULT_CAM_POS.z = aspect < 0.9 ? 7.4 : 6.25;
-    if (activeGiftIndex === -1 && !cameraAnimating) {
+    if (activeGiftIndex === -1 && !cameraAnimating && catDeliveryState === 'waiting') {
       camera.position.z = DEFAULT_CAM_POS.z;
     }
     camera.updateProjectionMatrix();
   }
   updateCameraFovForViewport();
 
-  // Balanced Cabin Illumination: Soft sky fill + warm cabin timber ambient + moonlight through window
   const ambientWarm = new THREE.AmbientLight('#5e3722', 0.55);
   scene.add(ambientWarm);
 
@@ -167,7 +174,6 @@ function init() {
   scene.add(moonLight);
   scene.add(moonLight.target);
 
-  // Build 3D Cozy Cabin, 3D Christmas Tree, 12 Gifts Underneath, Couple & Pets
   const cabin = buildCabinEnvironment(scene);
   const tree = buildChristmasTree3D(scene);
   const gifts3D = buildGiftsUnderTree3D(scene, GIFTS);
@@ -182,14 +188,16 @@ function init() {
     gifts3D.setOpened(id, true);
   }
 
-  // ---- 3. 3D Gift Inspection Pedestal (Inside the Cabin!) ----
+  // ---- 3. Floating 3D Symbol Inspection Pedestal + Cat Delivery ----
   const inspectGroup = new THREE.Group();
   inspectGroup.visible = false;
   scene.add(inspectGroup);
 
   const inspectSpotLight = new THREE.PointLight('#ffe8a6', 0, 5.5, 1.4);
-  inspectSpotLight.position.set(0.35, 1.9, 2.35);
+  inspectSpotLight.position.set(0.35, 2.75, 2.35);
   scene.add(inspectSpotLight);
+
+  const inspectAnchor = new THREE.Vector3(0, 2.28, 0.45);
 
   function updateProgressUI() {
     const count = openedIds.size;
@@ -198,27 +206,82 @@ function init() {
 
     if (count >= GIFTS.length) {
       hudSubtitle.textContent =
-        '✦ All 12 gifts unwrapped! Click any gift anytime to admire it again, or drag to enjoy the cabin.';
+        '✦ All 7 keepsake letters unwrapped — Merry Christmas, Arathi!';
     }
   }
   updateProgressUI();
 
+  function showCatDialogue() {
+    catDialogueBox.hidden = false;
+    window.requestAnimationFrame(() => catDialogueBox.classList.add('is-visible'));
+  }
+
+  function hideCatDialogue() {
+    catDialogueBox.classList.remove('is-visible');
+    window.setTimeout(() => {
+      if (!catDialogueBox.classList.contains('is-visible')) {
+        catDialogueBox.hidden = true;
+      }
+    }, 260);
+  }
+
+  function triggerBlackCatDelivery() {
+    if (catDeliveryState !== 'waiting') {
+      if (catDeliveryState === 'arrived') showCatDialogue();
+      return;
+    }
+
+    catDeliveryState = 'delivering';
+    hideTooltip();
+
+    const specialGiftGroup = gifts3D.getGiftGroup(SPECIAL_GIFT_ID);
+    const specialWorldPos = gifts3D.getGiftWorldFocusPoint(SPECIAL_GIFT_ID);
+
+    // Pull camera back slightly & aim softly to watch the black cat hop from window to tree to front!
+    desiredTarget.set(-0.4, 0.58, 0.4);
+    desiredCamPos.set(0, 1.72, 4.75);
+    cameraAnimating = true;
+
+    characters.startBlackCatDelivery(specialGiftGroup, specialWorldPos, () => {
+      catDeliveryState = 'arrived';
+      desiredTarget.set(0, 0.36, 2.15);
+      desiredCamPos.set(0, 1.25, 4.25);
+      cameraAnimating = true;
+      showCatDialogue();
+    });
+  }
+
+  function firstSixOpened() {
+    return GIFTS.slice(0, 6).every((g) => openedIds.has(g.id));
+  }
+
   function showGiftReveal(giftId) {
+    if (giftId === SPECIAL_GIFT_ID && catDeliveryState === 'waiting') {
+      triggerBlackCatDelivery();
+      return;
+    }
+
     const idx = GIFTS.findIndex((g) => g.id === giftId);
     if (idx === -1) return;
     const gift = GIFTS[idx];
     activeGiftIndex = idx;
+
+    hideCatDialogue();
 
     if (!openedIds.has(gift.id)) {
       openedIds.add(gift.id);
       saveOpenedSet(openedIds);
     }
     gifts3D.setOpened(gift.id, true);
-    gifts3D.spawnBurstAtGift(gift.id);
+
+    if (gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived') {
+      gifts3D.spawnBurstAtWorldPos(characters.getBlackCatGiftWorldPos());
+    } else {
+      gifts3D.spawnBurstAtGift(gift.id);
+    }
     bgm.playUnwrapSparkleChime();
     updateProgressUI();
 
-    // Build and float the 3D sculpted Gift Treasure in hero inspection space
     if (activeInspectMesh) {
       inspectGroup.remove(activeInspectMesh);
     }
@@ -226,21 +289,33 @@ function init() {
     activeInspectMesh.scale.setScalar(0.05);
     inspectGroup.add(activeInspectMesh);
 
-    const giftBoxPos = gifts3D.getGiftWorldFocusPoint(gift.id);
-    inspectGroup.position.copy(giftBoxPos);
+    const spawnOrigin =
+      gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived'
+        ? characters.getBlackCatGiftWorldPos()
+        : gifts3D.getGiftWorldFocusPoint(gift.id);
+    inspectGroup.position.copy(spawnOrigin);
     inspectGroup.visible = true;
 
-    // Smooth camera focus orbiting directly around the floating 3D gift
-    desiredTarget.set(0, 1.48, 0.25);
-    desiredCamPos.set(0, 1.72, 2.75);
+    // Position the 3D keepsake cleanly in the upper-center viewport while the letter card sits below
+    if (gift.id === SPECIAL_GIFT_ID && catDeliveryState === 'arrived') {
+      inspectAnchor.set(0, 1.62, 2.25);
+      desiredTarget.set(0, 1.05, 2.15);
+      desiredCamPos.set(0, 1.55, 4.45);
+    } else {
+      inspectAnchor.set(0, 2.28, 0.45);
+      desiredTarget.set(0, 1.85, 0.35);
+      desiredCamPos.set(0, 2.02, 2.95);
+    }
     cameraAnimating = true;
 
-    // Populate floating bottom ribbon
-    revealCategory.textContent = `${gift.name} · ${gift.giftSubtitle}`;
+    // Populate Keepsake Letter Card
+    letterCard.classList.toggle('is-black-cat-letter', Boolean(gift.isSpecialCatGift));
+    revealSymbolBadge.textContent = gift.symbol || '✦';
+    revealCategory.textContent = gift.giftSubtitle;
     revealTitle.textContent = gift.giftTitle;
     revealMessage.textContent = gift.message;
-    revealSignature.textContent = gift.dedication;
     revealIndexBadge.textContent = `${idx + 1} of ${GIFTS.length}`;
+    letterCard.scrollTop = 0;
 
     revealDock.hidden = false;
     window.requestAnimationFrame(() => revealDock.classList.add('is-visible'));
@@ -262,6 +337,12 @@ function init() {
       }
     }, 260);
 
+    // If all 6 initial gifts are now unwrapped and the 7th hasn't been delivered yet, start the Black Cat delivery!
+    if (firstSixOpened() && !openedIds.has(SPECIAL_GIFT_ID) && catDeliveryState === 'waiting') {
+      window.setTimeout(triggerBlackCatDelivery, 380);
+      return;
+    }
+
     desiredCamPos.copy(DEFAULT_CAM_POS);
     desiredTarget.copy(DEFAULT_TARGET);
     cameraAnimating = true;
@@ -270,8 +351,25 @@ function init() {
   function stepGift(delta) {
     if (activeGiftIndex === -1) return;
     const nextIdx = (activeGiftIndex + delta + GIFTS.length) % GIFTS.length;
-    showGiftReveal(GIFTS[nextIdx].id);
+    const targetGift = GIFTS[nextIdx];
+    if (targetGift.id === SPECIAL_GIFT_ID && catDeliveryState === 'waiting') {
+      closeGiftReveal();
+      window.setTimeout(triggerBlackCatDelivery, 320);
+      return;
+    }
+    showGiftReveal(targetGift.id);
   }
+
+  catOpenGiftBtn.addEventListener('click', () => {
+    showGiftReveal(SPECIAL_GIFT_ID);
+  });
+
+  catDismissBtn.addEventListener('click', () => {
+    hideCatDialogue();
+    desiredCamPos.copy(DEFAULT_CAM_POS);
+    desiredTarget.copy(DEFAULT_TARGET);
+    cameraAnimating = true;
+  });
 
   revealCloseBtn.addEventListener('click', closeGiftReveal);
   prevGiftBtn.addEventListener('click', () => stepGift(-1));
@@ -299,10 +397,10 @@ function init() {
   }
 
   function showTooltip(gift, clientX, clientY) {
-    if (activeGiftIndex !== -1) return;
-    tooltipName.textContent = gift.name;
+    if (activeGiftIndex !== -1 || catDeliveryState === 'delivering') return;
+    tooltipName.textContent = `${gift.symbol} ${gift.name}`;
     tooltipHint.textContent = openedIds.has(gift.id)
-      ? `${gift.giftTitle} · Click to view again`
+      ? 'Read again'
       : gift.tagLabel;
     tooltip.style.left = `${clientX}px`;
     tooltip.style.top = `${clientY - 14}px`;
@@ -325,7 +423,7 @@ function init() {
     raycaster.setFromCamera(pointer, camera);
 
     const giftHits = raycaster.intersectObjects(gifts3D.hitMeshes, false);
-    if (giftHits.length > 0 && activeGiftIndex === -1) {
+    if (giftHits.length > 0 && activeGiftIndex === -1 && catDeliveryState !== 'delivering') {
       const id = giftHits[0].object.userData.giftId;
       hoverGiftId = id;
       gifts3D.setHovered(id);
@@ -351,12 +449,12 @@ function init() {
 
   canvas.addEventListener('pointerup', (e) => {
     const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    if (moved > 7) return; // user was orbiting the camera, not clicking
+    if (moved > 7) return;
 
     updatePointer(e);
     raycaster.setFromCamera(pointer, camera);
 
-    if (activeGiftIndex === -1) {
+    if (activeGiftIndex === -1 && catDeliveryState !== 'delivering') {
       const giftHits = raycaster.intersectObjects(gifts3D.hitMeshes, false);
       if (giftHits.length > 0) {
         const id = giftHits[0].object.userData.giftId;
@@ -387,7 +485,6 @@ function init() {
 
   // ---- 6. Render & Animation Loop ----
   const clock = new THREE.Clock();
-  const inspectAnchor = new THREE.Vector3(0, 1.48, 0.25);
 
   function animate() {
     window.requestAnimationFrame(animate);
@@ -397,26 +494,25 @@ function init() {
     cabin.update(elapsed, delta);
     tree.update(elapsed);
     gifts3D.update(elapsed, delta);
-    characters.update(elapsed);
+    characters.update(elapsed, delta);
 
-    // Smooth camera focus transitions when inspecting a gift or returning to cabin
     if (cameraAnimating) {
       camera.position.lerp(desiredCamPos, 0.08);
       controls.target.lerp(desiredTarget, 0.08);
-      if (camera.position.distanceTo(desiredCamPos) < 0.015) {
+      if (camera.position.distanceTo(desiredCamPos) < 0.02) {
         cameraAnimating = false;
       }
     }
 
-    // Float & slowly rotate revealed 3D gift treasure inside the warm cabin
     if (inspectGroup.visible && activeInspectMesh) {
       inspectGroup.position.lerp(
         new THREE.Vector3(inspectAnchor.x, inspectAnchor.y + Math.sin(elapsed * 2) * 0.04, inspectAnchor.z),
         0.09
       );
-      const s = THREE.MathUtils.lerp(activeInspectMesh.scale.x, 1.35, 0.12);
+      const s = THREE.MathUtils.lerp(activeInspectMesh.scale.x, 1.32, 0.12);
       activeInspectMesh.scale.setScalar(s);
       activeInspectMesh.rotation.y += delta * 0.65;
+      inspectSpotLight.position.set(inspectAnchor.x + 0.35, inspectAnchor.y + 0.45, inspectAnchor.z + 1.6);
       inspectSpotLight.intensity = THREE.MathUtils.lerp(inspectSpotLight.intensity, 4.8, 0.1);
     } else {
       inspectSpotLight.intensity = THREE.MathUtils.lerp(inspectSpotLight.intensity, 0, 0.12);

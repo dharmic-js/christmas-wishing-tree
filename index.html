@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Under the Starlight Tree — 3D Cozy Winter Cabin</title>
-  <meta name="description" content="A full-screen 3D winter cabin with a crackling stone fireplace, plush couch, snowfall outside the window, decorated Christmas tree, unwrapped 3D gifts underneath, and continuous Jingle Bells music." />
+  <title>Under the Starlight Tree — For Arathi</title>
+  <meta name="description" content="A full-screen 3D cozy winter cabin with a Christmas tree, 7 keepsake gift letters, a cuddling couple under a blanket, playful cats, a sleeping dog, and Jingle Bells music." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -26,23 +26,23 @@
   <canvas
     id="cabinCanvas"
     class="cabin-webgl-canvas"
-    aria-label="Interactive 3D cozy wood cabin with snowy window, plush couch, stone fireplace, decorated Christmas tree, and wrapped gifts underneath"
+    aria-label="Interactive 3D cozy wood cabin with snowy window, cuddling couple under blanket, cats, sleeping dog, Christmas tree, and 7 wrapped gifts"
   ></canvas>
 
-  <!-- Subtle Floating Top Overlay (No enclosing box!) -->
+  <!-- Subtle Floating Top Overlay -->
   <header class="hud-header">
     <div class="hud-titles">
       <p class="eyebrow">✦ Christmas Eve in the Cabin ✦</p>
       <h1 class="site-title">Under the Starlight Tree</h1>
       <p class="site-subtitle" id="hudSubtitle">
-        Drag to look around · Click any wrapped 3D gift underneath the tree to open it
+        Drag to look around · Click each of the 7 gifts underneath the tree to open its letter
       </p>
     </div>
 
     <div class="hud-controls" role="toolbar" aria-label="Cabin controls">
       <div class="hud-pill" id="giftCounter" aria-live="polite" title="Gifts unwrapped so far">
         <span aria-hidden="true">🎁</span>
-        <span><strong id="openedCount">0</strong> / <span id="totalCount">12</span> unwrapped</span>
+        <span><strong id="openedCount">0</strong> / <span id="totalCount">7</span> unwrapped</span>
       </div>
 
       <button
@@ -61,7 +61,7 @@
         class="hud-pill hud-btn"
         id="bgmToggle"
         aria-pressed="true"
-        title="Toggle continuous Jingle Bells tune"
+        title="Toggle Jingle Bells tune"
       >
         <span class="pill-icon" aria-hidden="true">🎵</span>
         <span class="pill-label" id="bgmLabel">Jingle Bells On</span>
@@ -75,7 +75,34 @@
     <span class="tooltip-hint" id="tooltipHint"></span>
   </div>
 
-  <!-- Sleek Floating Bottom Gift Inspection Ribbon (keeps the 3D gift & cabin visible!) -->
+  <!-- Black Cat Delivery Dialogue Box -->
+  <aside
+    class="cat-dialogue-box"
+    id="catDialogueBox"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="catDialogueSpeaker"
+    aria-describedby="catDialogueText"
+    hidden
+  >
+    <div class="cat-dialogue-card">
+      <div class="cat-dialogue-header">
+        <span class="cat-avatar" aria-hidden="true">🐈‍⬛</span>
+        <span class="cat-speaker" id="catDialogueSpeaker">Your Own Black Cat</span>
+      </div>
+      <p class="cat-dialogue-text" id="catDialogueText">
+        "Meow~ I brought this special gift from under the tree right up to you on my back! Will you open it?"
+      </p>
+      <div class="cat-dialogue-actions">
+        <button type="button" class="cat-open-btn" id="catOpenGiftBtn">
+          <span aria-hidden="true">🖤</span> Open Gift
+        </button>
+        <button type="button" class="cat-later-btn" id="catDismissBtn">Wait a sec</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Floating Keepsake Letter Card (shows matching symbol on top + floating 3D symbol above!) -->
   <section
     class="gift-reveal-dock"
     id="giftRevealDock"
@@ -85,7 +112,7 @@
     aria-describedby="revealMessage"
     hidden
   >
-    <div class="reveal-card">
+    <div class="letter-card" id="letterCard">
       <button
         type="button"
         class="reveal-close-btn"
@@ -95,15 +122,22 @@
         ✕
       </button>
 
+      <div class="letter-symbol-badge" id="revealSymbolBadge" aria-hidden="true">✦</div>
       <p class="reveal-category" id="revealCategory"></p>
       <h2 class="reveal-title" id="revealTitle"></h2>
-      <p class="reveal-message" id="revealMessage"></p>
-      <p class="reveal-signature" id="revealSignature"></p>
+
+      <div class="letter-divider" aria-hidden="true">
+        <span></span>
+        <i>✦</i>
+        <span></span>
+      </div>
+
+      <div class="reveal-message" id="revealMessage"></div>
 
       <div class="reveal-nav">
-        <button type="button" class="nav-pill" id="prevGiftBtn">← Previous Gift</button>
-        <span class="reveal-index" id="revealIndexBadge">1 of 12</span>
-        <button type="button" class="nav-pill" id="nextGiftBtn">Next Gift →</button>
+        <button type="button" class="nav-pill" id="prevGiftBtn">← Previous</button>
+        <span class="reveal-index" id="revealIndexBadge">1 of 7</span>
+        <button type="button" class="nav-pill" id="nextGiftBtn">Next →</button>
       </div>
     </div>
   </section>
