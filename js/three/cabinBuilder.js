@@ -493,19 +493,19 @@ function buildPlushCouchArea(cabinGroup, updaters, { sofaTex, throwTex, pillowKn
     p.receiveShadow = true;
     sofaGroup.add(p);
   };
-  makePillow(tartanMat, -0.78, 0.77, -0.05, -0.25, 0.38, 0.14);
-  makePillow(creamPillowMat, -0.52, 0.74, -0.08, -0.28, 0.12, -0.08);
-  makePillow(tartanMat, 0.78, 0.76, -0.06, -0.24, -0.36, -0.15);
+  makePillow(tartanMat, -0.92, 0.76, -0.05, -0.25, 0.42, 0.18);
+  makePillow(creamPillowMat, -0.84, 0.73, 0.12, -0.22, 0.56, 0.12);
+  makePillow(tartanMat, 0.9, 0.76, -0.05, -0.24, -0.42, -0.18);
 
-  // Draped knitted cranberry throw blanket flowing organically over the right armrest
+  // Draped knitted cranberry throw blanket flowing neatly over the right armrest
   const throwMat = new THREE.MeshStandardMaterial({
     map: throwTex.map,
     bumpMap: throwTex.bumpMap,
     bumpScale: 0.022,
     roughness: 0.92
   });
-  const blanketTop = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.08, 0.68, 4, 0.03), throwMat);
-  blanketTop.position.set(1.13, 0.88, 0.06);
+  const blanketTop = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.08, 0.68, 4, 0.03), throwMat);
+  blanketTop.position.set(1.14, 0.88, 0.06);
   blanketTop.castShadow = true;
   sofaGroup.add(blanketTop);
 
@@ -515,9 +515,9 @@ function buildPlushCouchArea(cabinGroup, updaters, { sofaTex, throwTex, pillowKn
   blanketSide.castShadow = true;
   sofaGroup.add(blanketSide);
 
-  const blanketSeat = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.06, 0.62, 4, 0.025), throwMat);
-  blanketSeat.position.set(0.92, 0.64, 0.12);
-  blanketSeat.rotation.z = -0.18;
+  const blanketSeat = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.06, 0.6, 4, 0.025), throwMat);
+  blanketSeat.position.set(1.0, 0.66, 0.1);
+  blanketSeat.rotation.z = -0.24;
   blanketSeat.castShadow = true;
   sofaGroup.add(blanketSeat);
 

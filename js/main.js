@@ -4,6 +4,7 @@ import { GIFTS } from './data/gifts.js';
 import { buildCabinEnvironment } from './three/cabinBuilder.js';
 import { buildChristmasTree3D } from './three/treeBuilder.js';
 import { build3DGiftTreasure, buildGiftsUnderTree3D } from './three/giftsBuilder.js';
+import { buildCabinCharacters3D } from './three/charactersBuilder.js';
 import { createJingleBellsBGM } from './utils/jingleBellsBgm.js';
 
 const STORAGE_KEY = 'starlightCabin3D.openedGifts.v1';
@@ -164,10 +165,16 @@ function init() {
   scene.add(moonLight);
   scene.add(moonLight.target);
 
-  // Build 3D Cozy Cabin, 3D Christmas Tree, and 12 Interactive 3D Gifts Underneath
+  // Build 3D Cozy Cabin, 3D Christmas Tree, 12 Gifts Underneath, Couple & Pets
   const cabin = buildCabinEnvironment(scene);
   const tree = buildChristmasTree3D(scene);
   const gifts3D = buildGiftsUnderTree3D(scene, GIFTS);
+  const characters = buildCabinCharacters3D(scene, {
+    sofaOrigin: new THREE.Vector3(-3.45, 0, -1.65),
+    sofaRotY: 0.38,
+    fireplaceOrigin: new THREE.Vector3(3.95, 0, -1.75),
+    fireplaceRotY: -0.44
+  });
 
   for (const id of openedIds) {
     gifts3D.setOpened(id, true);
@@ -388,6 +395,7 @@ function init() {
     cabin.update(elapsed, delta);
     tree.update(elapsed);
     gifts3D.update(elapsed, delta);
+    characters.update(elapsed);
 
     // Smooth camera focus transitions when inspecting a gift or returning to cabin
     if (cameraAnimating) {
