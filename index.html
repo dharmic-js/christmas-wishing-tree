@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Under the Starlight Tree — Christmas Wishing Tree</title>
-  <meta name="description" content="A cozy Christmas wishing tree wonderfully decorated with interactive ornaments, each opening into a warm, loving message." />
+  <title>Under the Starlight Tree — Cozy Winter Cabin</title>
+  <meta name="description" content="A cozy winter cabin with a crackling fireplace, plush couch, snowfall outside the window, and a decorated Christmas tree with gifts underneath waiting to be unwrapped." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -14,27 +14,24 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- Layered Winter Night Sky & Snowfall -->
-  <div class="sky-backdrop" aria-hidden="true">
-    <div class="aurora aurora-left"></div>
-    <div class="aurora aurora-right"></div>
-    <div class="stars-layer" id="starsLayer"></div>
-    <canvas id="snowCanvas"></canvas>
-    <div class="hearth-vignette"></div>
+  <!-- Warm Cozy Wood Cabin Room Ambience -->
+  <div class="cabin-ambient-backdrop" aria-hidden="true">
+    <div class="cabin-hearth-glow"></div>
+    <div class="cabin-vignette"></div>
   </div>
 
   <!-- Top Ambient Header & Minimal Controls -->
   <header class="site-header">
     <div class="header-titles">
-      <p class="eyebrow">✦ Winter Wishes ✦</p>
+      <p class="eyebrow">✦ Christmas Eve in the Cabin ✦</p>
       <h1 class="site-title">Under the Starlight Tree</h1>
-      <p class="site-subtitle">Click any ornament on the tree to unwrap a little loving message</p>
+      <p class="site-subtitle">Click any wrapped gift underneath the tree to unwrap what is inside</p>
     </div>
 
-    <div class="ambient-controls" role="toolbar" aria-label="Tree controls">
-      <div class="wish-counter" id="wishCounter" aria-live="polite" title="Ornaments unwrapped so far">
-        <span class="counter-star" aria-hidden="true">✦</span>
-        <span><strong id="openedCount">0</strong> / <span id="totalCount">20</span> unwrapped</span>
+    <div class="ambient-controls" role="toolbar" aria-label="Cabin and tree controls">
+      <div class="wish-counter" id="giftCounter" aria-live="polite" title="Gifts unwrapped so far">
+        <span class="counter-star" aria-hidden="true">🎁</span>
+        <span><strong id="openedCount">0</strong> / <span id="totalCount">12</span> unwrapped</span>
       </div>
 
       <button
@@ -53,7 +50,7 @@
         class="control-pill"
         id="soundToggle"
         aria-pressed="true"
-        title="Toggle gentle music-box chimes"
+        title="Toggle gentle unwrap chimes"
       >
         <span class="pill-icon" aria-hidden="true">🔔</span>
         <span class="pill-label">Chimes On</span>
@@ -61,53 +58,60 @@
     </div>
   </header>
 
-  <!-- Centerpiece Christmas Tree Stage -->
-  <main class="tree-stage" id="treeStage">
-    <div class="tree-wrapper">
-      <div class="tree-halo" aria-hidden="true"></div>
-      <svg
-        id="christmasTreeSvg"
-        class="christmas-tree-svg"
-        viewBox="0 0 700 880"
-        role="img"
-        aria-label="A richly decorated Christmas tree with interactive ornaments"
-        xmlns="http://www.w3.org/2000/svg"
-      ></svg>
+  <!-- Cozy Wood Cabin Scene Stage -->
+  <main class="cabin-stage" id="cabinStage">
+    <div class="cabin-scroll-viewport" id="cabinScrollViewport">
+      <div class="cabin-wrapper" id="cabinWrapper">
+        <!-- Real Winter Night Sky & Snowfall visible strictly through the frosty cabin window -->
+        <div class="window-night-backdrop" aria-hidden="true">
+          <div class="window-stars-layer" id="windowStarsLayer"></div>
+          <canvas id="windowSnowCanvas"></canvas>
+        </div>
 
-      <!-- Floating Tooltip for Hover / Focus -->
-      <div class="ornament-tooltip" id="ornamentTooltip" role="status" aria-hidden="true">
-        <span class="tooltip-name" id="tooltipName"></span>
-        <span class="tooltip-hint" id="tooltipHint">Click to open</span>
+        <svg
+          id="cabinSceneSvg"
+          class="cabin-scene-svg"
+          viewBox="0 0 1100 760"
+          role="img"
+          aria-label="Cozy wooden cabin interior with a snowfall window, plush couch, crackling stone fireplace, decorated Christmas tree in the center, and wrapped gifts underneath"
+          xmlns="http://www.w3.org/2000/svg"
+        ></svg>
+
+        <!-- Floating Gift Tag Tooltip -->
+        <div class="gift-tooltip" id="giftTooltip" role="status" aria-hidden="true">
+          <span class="tooltip-name" id="tooltipName"></span>
+          <span class="tooltip-hint" id="tooltipHint">Click to unwrap</span>
+        </div>
+
+        <!-- Confetti / Sparkle Burst Layer -->
+        <div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
       </div>
-
-      <!-- Sparkle Burst Layer -->
-      <div class="sparkle-layer" id="sparkleLayer" aria-hidden="true"></div>
     </div>
   </main>
 
-  <!-- Gentle Footer Hint / Celebration Banner when all unwrapped -->
+  <!-- Gentle Footer Hint -->
   <footer class="site-footer">
     <p class="footer-note" id="footerNote">
-      Every decoration holds a quiet wish — take your time unwrapping them.
+      Every wrapped box underneath the tree holds a special gift — click one to open it.
     </p>
   </footer>
 
-  <!-- Loving Message Keepsake Modal -->
+  <!-- Gift Unwrap Reveal Modal -->
   <div
-    class="wish-modal-backdrop"
-    id="wishModalBackdrop"
+    class="gift-modal-backdrop"
+    id="giftModalBackdrop"
     role="dialog"
     aria-modal="true"
     aria-labelledby="modalTitle"
     aria-describedby="modalMessage"
     hidden
   >
-    <div class="wish-card" id="wishCard">
+    <div class="gift-reveal-card" id="giftRevealCard">
       <button
         type="button"
         class="modal-close-btn"
         id="modalCloseBtn"
-        aria-label="Close wish message"
+        aria-label="Close gift reveal"
       >
         ✕
       </button>
@@ -117,7 +121,12 @@
       <div class="card-corner card-corner-bl" aria-hidden="true"></div>
       <div class="card-corner card-corner-br" aria-hidden="true"></div>
 
-      <div class="modal-ornament-showcase" id="modalOrnamentShowcase" aria-hidden="true"></div>
+      <!-- Opening Gift Stage: Revealed Treasure + Unwrapped Box Lid -->
+      <div class="modal-gift-stage" id="modalGiftStage" aria-hidden="true">
+        <div class="gift-burst-halo"></div>
+        <div class="modal-treasure-showcase" id="modalTreasureShowcase"></div>
+        <div class="modal-box-base" id="modalBoxBase"></div>
+      </div>
 
       <p class="modal-category" id="modalCategory"></p>
       <h2 class="modal-title" id="modalTitle"></h2>
@@ -128,16 +137,16 @@
         <span></span>
       </div>
 
-      <blockquote class="modal-message" id="modalMessage"></blockquote>
+      <p class="modal-message" id="modalMessage"></p>
       <p class="modal-signature" id="modalSignature"></p>
 
       <div class="modal-footer-nav">
-        <button type="button" class="nav-pill" id="prevWishBtn" aria-label="Previous ornament wish">
-          ← Previous
+        <button type="button" class="nav-pill" id="prevGiftBtn" aria-label="Previous gift">
+          ← Previous Gift
         </button>
-        <span class="modal-index-badge" id="modalIndexBadge">1 of 20</span>
-        <button type="button" class="nav-pill" id="nextWishBtn" aria-label="Next ornament wish">
-          Next →
+        <span class="modal-index-badge" id="modalIndexBadge">1 of 12</span>
+        <button type="button" class="nav-pill" id="nextGiftBtn" aria-label="Next gift">
+          Next Gift →
         </button>
       </div>
     </div>

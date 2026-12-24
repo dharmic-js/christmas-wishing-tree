@@ -1,10 +1,11 @@
 import { ORNAMENTS } from './data/ornaments.js';
-import { renderChristmasTree } from './components/treeRenderer.js';
-import { initSkyAtmosphere } from './components/snowCanvas.js';
-import { createWishModal, spawnSparkleBurst } from './components/wishModal.js';
+import { GIFTS } from './data/gifts.js';
+import { renderCabinScene } from './components/cabinRenderer.js';
+import { initWindowAtmosphere } from './components/snowCanvas.js';
+import { createGiftModal, spawnSparkleBurst } from './components/giftModal.js';
 import { playOrnamentChime } from './utils/audioChime.js';
 
-const STORAGE_KEY = 'starlightTree.openedWishes.v1';
+const STORAGE_KEY = 'starlightCabin.openedGifts.v1';
 
 function loadOpenedSet() {
   try {
@@ -21,22 +22,23 @@ function saveOpenedSet(set) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
   } catch {
-    // Ignore storage quota / privacy mode errors cleanly
+    // Ignore storage errors cleanly
   }
 }
 
 function init() {
-  const treeSvg = document.getElementById('christmasTreeSvg');
-  const treeWrapper = document.querySelector('.tree-wrapper');
+  const cabinSvg = document.getElementById('cabinSceneSvg');
+  const cabinWrapper = document.getElementById('cabinWrapper');
+  const cabinScrollViewport = document.getElementById('cabinScrollViewport');
   const sparkleLayer = document.getElementById('sparkleLayer');
-  const starsLayer = document.getElementById('starsLayer');
-  const snowCanvas = document.getElementById('snowCanvas');
+  const windowStarsLayer = document.getElementById('windowStarsLayer');
+  const windowSnowCanvas = document.getElementById('windowSnowCanvas');
 
-  const tooltip = document.getElementById('ornamentTooltip');
+  const tooltip = document.getElementById('giftTooltip');
   const tooltipName = document.getElementById('tooltipName');
   const tooltipHint = document.getElementById('tooltipHint');
 
-  const wishCounter = document.getElementById('wishCounter');
+  const giftCounter = document.getElementById('giftCounter');
   const openedCountEl = document.getElementById('openedCount');
   const totalCountEl = document.getElementById('totalCount');
   const footerNote = document.getElementById('footerNote');
@@ -48,76 +50,73 @@ function init() {
   let chimesOn = true;
   const openedIds = loadOpenedSet();
 
-  totalCountEl.textContent = String(ORNAMENTS.length);
+  totalCountEl.textContent = String(GIFTS.length);
 
-  // Start starlight & drifting snow background
-  initSkyAtmosphere(starsLayer, snowCanvas);
+  // Start stars & snowfall strictly outside the cabin window
+  initWindowAtmosphere(windowStarsLayer, windowSnowCanvas);
 
-  let ornamentNodes = new Map();
+  let giftNodes = new Map();
 
   function updateProgressUI() {
     const count = openedIds.size;
     openedCountEl.textContent = String(count);
 
-    for (const [id, node] of ornamentNodes.entries()) {
+    for (const [id, node] of giftNodes.entries()) {
       node.classList.toggle('is-opened', openedIds.has(id));
     }
 
-    const allOpened = count >= ORNAMENTS.length;
-    wishCounter.classList.toggle('all-complete', allOpened);
+    const allOpened = count >= GIFTS.length;
+    giftCounter.classList.toggle('all-complete', allOpened);
 
     if (allOpened) {
       footerNote.textContent =
-        '✦ Every wish on the tree has been unwrapped — click any ornament anytime to revisit its warmth.';
+        '✦ All 12 gifts underneath the tree are unwrapped — click any box anytime to see its gift again.';
       footerNote.classList.add('celebrate');
     } else if (count > 0) {
-      const remaining = ORNAMENTS.length - count;
-      footerNote.textContent = `${remaining} more ${remaining === 1 ? 'decoration' : 'decorations'} waiting to be unwrapped.`;
+      const remaining = GIFTS.length - count;
+      footerNote.textContent = `${remaining} more ${remaining === 1 ? 'present' : 'presents'} waiting underneath the tree.`;
       footerNote.classList.remove('celebrate');
     }
   }
 
-  function markOpened(ornament, node) {
-    if (!openedIds.has(ornament.id)) {
-      openedIds.add(ornament.id);
+  function markOpened(gift, node) {
+    if (!openedIds.has(gift.id)) {
+      openedIds.add(gift.id);
       saveOpenedSet(openedIds);
     }
     if (node) {
       node.classList.remove('just-opened');
-      // Force reflow so rapid re-clicks replay pop animation cleanly
       void node.getBoundingClientRect();
       node.classList.add('just-opened');
     }
     updateProgressUI();
   }
 
-  const wishModal = createWishModal(ORNAMENTS, {
-    onNavigate(ornament, index) {
-      const node = ornamentNodes.get(ornament.id);
-      markOpened(ornament, node);
+  const giftModal = createGiftModal(GIFTS, {
+    onNavigate(gift, index) {
+      const node = giftNodes.get(gift.id);
+      markOpened(gift, node);
       playOrnamentChime(index, chimesOn);
     }
   });
 
-  function positionTooltip(ornament, ornamentNode) {
-    const wrapperRect = treeWrapper.getBoundingClientRect();
-    const nodeRect = ornamentNode.getBoundingClientRect();
+  function positionTooltip(giftNode) {
+    const wrapperRect = cabinWrapper.getBoundingClientRect();
+    const nodeRect = giftNode.getBoundingClientRect();
     const left = nodeRect.left + nodeRect.width / 2 - wrapperRect.left;
-    const isNearTop = ornament.y < 145;
-    const top = (isNearTop ? nodeRect.bottom : nodeRect.top) - wrapperRect.top;
+    const top = nodeRect.top - wrapperRect.top;
 
-    tooltip.classList.toggle('below', isNearTop);
     tooltip.style.left = `${left.toFixed(1)}px`;
     tooltip.style.top = `${top.toFixed(1)}px`;
   }
 
-  function showTooltip(ornament, ornamentNode) {
-    if (wishModal.isOpen()) return;
-    tooltipName.textContent = ornament.name;
-    tooltipHint.textContent = openedIds.has(ornament.id)
-      ? 'Unwrapped · Click to read again'
-      : 'Click to unwrap wish';
-    positionTooltip(ornament, ornamentNode);
+  function showTooltip(gift, giftNode) {
+    if (giftModal.isOpen()) return;
+    tooltipName.textContent = gift.name;
+    tooltipHint.textContent = openedIds.has(gift.id)
+      ? `${gift.giftTitle} · Click to see again`
+      : `${gift.tagLabel}`;
+    positionTooltip(giftNode);
     tooltip.classList.add('visible');
     tooltip.setAttribute('aria-hidden', 'false');
   }
@@ -127,24 +126,34 @@ function init() {
     tooltip.setAttribute('aria-hidden', 'true');
   }
 
-  ornamentNodes = renderChristmasTree(treeSvg, ORNAMENTS, {
-    onSelect(ornament, node) {
+  giftNodes = renderCabinScene(cabinSvg, ORNAMENTS, GIFTS, {
+    onSelectGift(gift, node) {
       hideTooltip();
-      const idx = ORNAMENTS.findIndex((o) => o.id === ornament.id);
+      const idx = GIFTS.findIndex((g) => g.id === gift.id);
       playOrnamentChime(idx, chimesOn);
-      spawnSparkleBurst(treeWrapper, node, sparkleLayer);
-      markOpened(ornament, node);
-      wishModal.open(ornament.id, node);
+      spawnSparkleBurst(cabinWrapper, node, sparkleLayer);
+      markOpened(gift, node);
+      giftModal.open(gift.id, node);
     },
-    onHover(ornament, node) {
-      showTooltip(ornament, node);
+    onHoverGift(gift, node) {
+      showTooltip(gift, node);
     },
-    onLeave() {
+    onLeaveGift() {
       hideTooltip();
+    },
+    onTriggerHearth(flamesEl) {
+      flamesEl.classList.add('flare-boost');
+      spawnSparkleBurst(cabinWrapper, flamesEl, sparkleLayer, ['#ffe588', '#ff9d2e', '#ff6420']);
+      window.setTimeout(() => flamesEl.classList.remove('flare-boost'), 450);
     }
   });
 
   updateProgressUI();
+
+  // On narrow screens, center the scrollable cabin viewport onto the tree & gifts
+  if (cabinScrollViewport && cabinScrollViewport.scrollWidth > cabinScrollViewport.clientWidth) {
+    cabinScrollViewport.scrollLeft = (cabinScrollViewport.scrollWidth - cabinScrollViewport.clientWidth) / 2;
+  }
 
   lightsToggle.addEventListener('click', () => {
     lightsOn = !lightsOn;
