@@ -88,7 +88,11 @@ function init() {
 
   // ---- 2. Full-Screen 3D Three.js Scene & Lighting ----
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  function syncRendererPixelRatio() {
+    const isSmallScreen = window.innerWidth <= 768;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.75 : 2));
+  }
+  syncRendererPixelRatio();
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -122,19 +126,43 @@ function init() {
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
   controls.minDistance = 2.4;
-  controls.maxDistance = 9.0;
-  controls.minPolarAngle = 0.72;
+  controls.maxDistance = 10.6;
+  controls.minPolarAngle = 0.68;
   controls.maxPolarAngle = 1.52;
-  controls.minAzimuthAngle = -0.82;
-  controls.maxAzimuthAngle = 0.72;
+  controls.minAzimuthAngle = -1.08;
+  controls.maxAzimuthAngle = 0.98;
+
+  const isCoarsePointer = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+  if (isCoarsePointer) {
+    controls.rotateSpeed = 0.78;
+    hudSubtitle.textContent =
+      'Swipe to look around · Tap any gift in order · Tap vinyl for Always';
+  }
 
   function updateCameraFovForViewport() {
     const aspect = window.innerWidth / window.innerHeight;
     camera.aspect = aspect;
-    camera.fov = aspect < 0.85 ? 62 : aspect < 1.2 ? 55 : 50;
-    DEFAULT_CAM_POS.z = aspect < 0.9 ? 7.85 : 6.78;
+    if (aspect < 0.65) {
+      // Narrow portrait phone: widen vertical FOV + pull safely back inside rear wall (z = +9.5)
+      camera.fov = 72;
+      DEFAULT_CAM_POS.set(0, 2.42, 8.95);
+      DEFAULT_TARGET.set(0, 1.72, -1.35);
+    } else if (aspect < 0.95) {
+      camera.fov = 64;
+      DEFAULT_CAM_POS.set(0, 2.34, 8.2);
+      DEFAULT_TARGET.set(0, 1.76, -1.35);
+    } else if (aspect < 1.25) {
+      camera.fov = 56;
+      DEFAULT_CAM_POS.set(0, 2.3, 7.35);
+      DEFAULT_TARGET.set(0, 1.8, -1.35);
+    } else {
+      camera.fov = 50;
+      DEFAULT_CAM_POS.set(0, 2.28, 6.78);
+      DEFAULT_TARGET.set(0, 1.82, -1.35);
+    }
     if (activeGiftIndex === -1 && !cameraAnimating && catDeliveryState === 'waiting') {
-      camera.position.z = DEFAULT_CAM_POS.z;
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_TARGET);
     }
     camera.updateProjectionMatrix();
   }
@@ -249,14 +277,16 @@ function init() {
     const specialWorldPos = gifts3D.getGiftWorldFocusPoint(seventhBoxId);
 
     // Pull camera back slightly & aim softly to watch the black cat hop from window to tree to front!
-    desiredTarget.set(-0.4, 0.58, 0.4);
-    desiredCamPos.set(0, 1.72, 4.75);
+    const portraitZBoost = camera.aspect < 0.75 ? 1.25 : camera.aspect < 1.0 ? 0.55 : 0;
+    desiredTarget.set(-0.35, 0.58, 0.4);
+    desiredCamPos.set(0, 1.72, 4.75 + portraitZBoost);
     cameraAnimating = true;
 
     characters.startBlackCatDelivery(specialGiftGroup, specialWorldPos, () => {
       catDeliveryState = 'arrived';
-      desiredTarget.set(0, 0.36, 2.15);
-      desiredCamPos.set(0, 1.25, 4.25);
+      const boost = camera.aspect < 0.75 ? 1.15 : camera.aspect < 1.0 ? 0.5 : 0;
+      desiredTarget.set(0, 0.34, 2.15);
+      desiredCamPos.set(0, 1.28, 4.25 + boost);
       cameraAnimating = true;
       showCatDialogue();
     });
@@ -308,14 +338,16 @@ function init() {
     inspectGroup.visible = true;
 
     // Center the revolving 3D symbol directly above the centered letter card
+    const revealZBoost = camera.aspect < 0.75 ? 0.95 : camera.aspect < 1.0 ? 0.45 : 0;
+    const inspectLift = camera.aspect < 0.75 ? 0.16 : 0;
     if (seqIdx === SEVENTH_GIFT_INDEX && catDeliveryState === 'arrived') {
-      inspectAnchor.set(0, 1.48, 2.25);
+      inspectAnchor.set(0, 1.48 + inspectLift, 2.25);
       desiredTarget.set(0, 0.92, 2.15);
-      desiredCamPos.set(0, 1.42, 4.45);
+      desiredCamPos.set(0, 1.42, 4.45 + revealZBoost);
     } else {
-      inspectAnchor.set(0, 2.26, 0.45);
+      inspectAnchor.set(0, 2.26 + inspectLift, 0.45);
       desiredTarget.set(0, 1.72, 0.35);
-      desiredCamPos.set(0, 1.98, 3.25);
+      desiredCamPos.set(0, 1.98, 3.25 + revealZBoost);
     }
     cameraAnimating = true;
 
@@ -510,12 +542,24 @@ function init() {
     tooltip.setAttribute('aria-hidden', 'true');
   }
 
+  // Track active pointers so two-finger pinch/zoom never accidentally triggers taps
+  const activePointers = new Set();
+  let multiTouchActive = false;
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerId !== undefined) activePointers.add(e.pointerId);
+    if (activePointers.size > 1) multiTouchActive = true;
     pointerDownPos = { x: e.clientX, y: e.clientY };
     cameraAnimating = false;
   });
 
+  canvas.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== undefined) activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) multiTouchActive = false;
+  });
+
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
     updatePointer(e);
     raycaster.setFromCamera(pointer, camera);
 
@@ -555,8 +599,14 @@ function init() {
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    const wasMultiTouch = multiTouchActive;
+    if (e.pointerId !== undefined) activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) multiTouchActive = false;
+    if (wasMultiTouch) return;
+
+    const tapThreshold = e.pointerType === 'touch' ? 16 : 7;
     const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    if (moved > 7) return;
+    if (moved > tapThreshold) return;
 
     updatePointer(e);
     raycaster.setFromCamera(pointer, camera);
@@ -592,10 +642,13 @@ function init() {
     lightsToggle.querySelector('.pill-label').textContent = lightsOn ? 'Lights On' : 'Lights Soft';
   });
 
-  window.addEventListener('resize', () => {
+  const handleViewportResize = () => {
+    syncRendererPixelRatio();
     updateCameraFovForViewport();
     renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  };
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', () => window.setTimeout(handleViewportResize, 120));
 
   // ---- 6. Render & Animation Loop ----
   const clock = new THREE.Clock();

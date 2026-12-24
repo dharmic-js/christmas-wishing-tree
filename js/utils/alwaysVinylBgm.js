@@ -396,7 +396,7 @@ export function createAlwaysVinylBGM() {
         activateItunesFallback();
       });
 
-    ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+    ['pointerdown', 'keydown', 'touchstart', 'touchend', 'click'].forEach((ev) => {
       window.addEventListener(ev, onFirstInteraction, { passive: true });
     });
 

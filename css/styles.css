@@ -34,11 +34,15 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background-color: #100805;
   color: var(--ivory);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
 }
 
 /* ---------- Edge-to-Edge Full-Screen WebGL Canvas ---------- */
@@ -374,6 +378,10 @@ body {
   pointer-events: auto;
   max-height: 56dvh;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  user-select: text;
   padding: 1.35rem 1.75rem 1.1rem;
   border-radius: 20px;
   background: linear-gradient(168deg, var(--letter-bg-top) 0%, var(--letter-bg-bottom) 100%);
@@ -541,14 +549,132 @@ body {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    gap: 0.55rem;
+    padding: max(0.6rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) 0.85rem max(0.75rem, env(safe-area-inset-left));
+    gap: 0.45rem;
+  }
+
+  .eyebrow {
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+  }
+
+  .site-title {
+    font-size: clamp(1.34rem, 5.4vw, 1.85rem);
+  }
+
+  .site-subtitle {
+    font-size: 0.72rem;
+    max-width: 94vw;
+    line-height: 1.32;
   }
 
   .hud-controls {
     justify-content: center;
+    gap: 0.36rem;
+    max-width: 98vw;
+  }
+
+  .hud-pill {
+    min-height: 36px;
+    padding: 0.34rem 0.68rem;
+    font-size: 0.73rem;
+    gap: 0.3rem;
   }
 
   .gift-tooltip {
     display: none;
+  }
+
+  .cat-dialogue-box {
+    bottom: max(0.85rem, env(safe-area-inset-bottom));
+    width: min(94vw, 410px);
+  }
+
+  .cat-dialogue-card {
+    padding: 0.95rem 1.05rem 0.95rem;
+    border-radius: 18px;
+  }
+
+  .cat-dialogue-text {
+    font-size: 1.08rem;
+  }
+
+  .cat-open-btn,
+  .cat-later-btn {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .gift-reveal-dock {
+    top: 63%;
+    width: min(94vw, 480px);
+  }
+
+  .letter-card {
+    max-height: 55dvh;
+    padding: 1.05rem 1.1rem 0.95rem;
+    border-radius: 18px;
+  }
+
+  .letter-card.is-black-cat-letter {
+    max-height: 58dvh;
+  }
+
+  .reveal-close-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 0.95rem;
+  }
+
+  .letter-symbol-badge {
+    width: 48px;
+    height: 48px;
+    font-size: 1.48rem;
+  }
+
+  .reveal-nav {
+    gap: 0.45rem;
+    margin-top: 0.9rem;
+    padding-top: 0.68rem;
+  }
+
+  .nav-pill {
+    min-height: 38px;
+    padding: 0.44rem 0.88rem;
+    font-size: 0.76rem;
+  }
+}
+
+/* Landscape phone / very short viewports */
+@media (max-height: 520px) {
+  .hud-header {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+    padding: max(0.45rem, env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right)) 0.6rem max(0.9rem, env(safe-area-inset-left));
+  }
+
+  .site-subtitle {
+    display: none;
+  }
+
+  .gift-reveal-dock {
+    top: 56%;
+    width: min(86vw, 520px);
+  }
+
+  .letter-card,
+  .letter-card.is-black-cat-letter {
+    max-height: 76dvh;
+    padding: 0.85rem 1.15rem 0.8rem;
+  }
+
+  .cat-dialogue-box {
+    bottom: max(0.55rem, env(safe-area-inset-bottom));
+  }
+
+  .cat-dialogue-card {
+    padding: 0.78rem 1rem;
   }
 }
